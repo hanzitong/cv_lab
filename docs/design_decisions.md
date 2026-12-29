@@ -3,6 +3,18 @@
 > **最重要文書** — このドキュメントはアーキテクチャ上の判断とその根拠を記録する。
 > コードを変更する前に必ずこのドキュメントを参照すること。
 
+> **旧名称について**: DD-02〜DD-13 には、プラグイン化（DD-15）以前の名称が残っている。現在の名称との対応は次のとおり。
+>
+> | 旧名称 | 現在の名称 |
+> |--------|-----------|
+> | `FeatureProcessor` | `ProcessorRegistry` |
+> | `IFeatureDetector` / `SIFTDetector` 等 | `IProcessor` / `SIFTProcessor` 等 |
+> | `FeatureProcessorJni` | `ProcessorJni` |
+> | `IFeatureDetectorApi` | `IProcessorApi` |
+> | `ProcessResult` | `ProcessOutput` |
+> | `KeypointOverlay` | `ProcessingOverlay` |
+> | `setAlgorithm(int)` と `AlgorithmType` / `Algorithm` enum | `selectPlugin(name)`（enum は廃止） |
+
 ---
 
 ## DD-01: C++（NDK）+ Kotlin のハイブリッド構成
@@ -223,9 +235,9 @@ screenY = keypointY * scale + offsetY
 **出力タイプ**:
 | 値 | 型 | 用途例 |
 |----|-----|--------|
-| 0  | KEYPOINTS     | SIFT, ORB, AKAZE |
-| 1  | OVERLAY_IMAGE | Canny エッジ      |
-| 2  | POINT_VECTORS | オプティカルフロー（将来） |
+| 0  | KEYPOINTS     | SIFT, ORB, AKAZE, HoughCircles |
+| 1  | OVERLAY_IMAGE | Canny, Morphology |
+| 2  | POINT_VECTORS | HoughLines, オプティカルフロー（将来） |
 
 **新しいプラグインを追加する手順**:
 1. `app/src/main/cpp/plugins/` に `my_plugin.h` / `my_plugin.cpp` を作成し `IProcessor` を実装する。
@@ -261,12 +273,40 @@ screenY = keypointY * scale + offsetY
 
 ---
 
+## DD-18: JNI グローバル状態の寿命管理
+
+**判断**: `jni_bridge.cpp` の `gRegistry` と `gOutputClass` を `std::shared_mutex`（`gLifetimeMutex`）で保護する。`init` / `destroy` は排他ロック、それ以外の JNI 関数は共有ロックを関数の最後まで保持する。
+
+**根拠**:
+- `destroy` はメインスレッド、`processFrame` は CameraX 分析スレッドで動く。`ExecutorService.shutdown()` は実行中のタスクの完了を待たないため、ロックがないと処理中の `ProcessorRegistry` が解放されてクラッシュする。
+- `ProcessorRegistry::mutex_` は解放される側のオブジェクトが持つため、この競合は防げない。
+
+**注意**:
+- `destroy` は最大で 1 フレーム分の処理時間だけ待つ。
+- `destroy` 後の `processFrame` は `IllegalStateException` を投げる。
+
+---
+
+## DD-19: C++ 例外を JNI 境界で止める
+
+**判断**: `processFrame` の C++ 例外は Java の `RuntimeException` に変換し、`setParameter` の例外はログに記録して続行する。
+
+**根拠**:
+- C++ 例外が JNI 境界を越えると、プロセスごと終了する。OpenCV は不正なパラメーターに対して `cv::Exception` を投げるため、パラメーターを自由に変える本アプリでは起こりうる。
+- `processFrame` の例外は `CameraPreview.analyzeFrame` が捕捉し、そのフレームだけを破棄する。パラメーターを戻せば処理が再開する。
+- `setParameter` はメインスレッドから呼ばれ、Java 例外にするとアプリが終了するため、ログのみとする。
+
+**注意**: これは最後の防御である。スライダーの範囲内で例外が出る場合は、プラグイン側で値を制限すること（例: `ORBProcessor::usableLevels`）。
+
+---
+
 ## 変更してはならないこと
 
 | 項目 | 理由 |
 |------|------|
 | `ProcessOutput` のコンストラクタ引数順序 | C++ の `kOutputCtorSig` JNI シグネチャと完全一致 |
 | `OutputType` の int 値（KEYPOINTS=0, OVERLAY_IMAGE=1, POINT_VECTORS=2） | C++ と Kotlin で同じ整数値として扱う |
-| `ProcessorJni` の外部からの直接呼び出し | ViewModel 経由のみ許可（UI 層が JNI を直接知ることを禁止） |
+| `ProcessorJni` の外部からの直接呼び出し | ViewModel 経由のみ許可。例外は `CameraPreview` の `processFrame` と `MainActivity` の `init` / `destroy` |
 | `mutex_` の削除（ProcessorRegistry） | マルチスレッド競合が発生する |
+| `gLifetimeMutex` の削除（jni_bridge.cpp） | 終了時に解放済みメモリへアクセスする（DD-18） |
 | `IProcessor::process()` の戻り値に `outputType` を設定すること | `processFrame()` で上書きするが、プラグインが outputType を返さない場合は KEYPOINTS にデフォルトされる |

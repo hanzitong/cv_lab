@@ -14,6 +14,7 @@ public:
 
 private:
     void rebuild();
+    int  usableLevels(const cv::Size& size) const;
     int   nFeatures_     = 500;
     float scaleFactor_   = 1.2f;
     int   nLevels_       = 8;

@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hanzitong.cvlab.viewmodel.ParameterDef
+import kotlin.math.roundToInt
 
 @Composable
 fun ParameterPanel(
@@ -41,7 +42,7 @@ private fun ParameterSliderRow(
     value: Float,
     onValueChange: (Float) -> Unit
 ) {
-    val displayValue = if (def.isInteger) value.toInt().toString() else "%.4f".format(value)
+    val displayValue = if (def.isInteger) value.roundToInt().toString() else "%.4f".format(value)
 
     val steps: Int = if (def.isInteger) {
         val range = (def.max - def.min).toInt()
@@ -70,7 +71,8 @@ private fun ParameterSliderRow(
         Slider(
             value         = value,
             onValueChange = { raw ->
-                val snapped = if (def.isInteger) raw.toInt().toFloat() else raw
+                // Slider は 30.999998 のような値を返すことがあるため、切り捨てではなく四捨五入する
+                val snapped = if (def.isInteger) raw.roundToInt().toFloat() else raw
                 onValueChange(snapped)
             },
             valueRange = def.min..def.max,

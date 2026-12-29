@@ -5,102 +5,109 @@
 ## レイヤー構成図
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                          Kotlin Layer                               │
-│                                                                     │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │  Compose UI                                                  │   │
-│  │   MainScreen                                                 │   │
-│  │   ├── AlgorithmSelector  (TabRow: SIFT / ORB / AKAZE)       │   │
-│  │   ├── Box                                                    │   │
-│  │   │   ├── CameraPreview  (AndroidView + SurfaceProvider)     │   │
-│  │   │   ├── KeypointOverlay (Canvas — coordinate mapping)      │   │
-│  │   │   └── StatsBar       (半透明テキスト)                    │   │
-│  │   └── ParameterPanel     (LazyColumn + Slider × n)          │   │
-│  └───────────────────────────┬──────────────────────────────────┘   │
-│                              │ collectAsStateWithLifecycle          │
-│  ┌───────────────────────────▼──────────────────────────────────┐   │
-│  │  MainViewModel (StateFlow)                                    │   │
-│  │   UiState { algorithm, parameters, keypoints, stats }        │   │
-│  │   onAlgorithmSelected() / onParameterChanged() / onFrameResult│  │
-│  └───────────────────────────┬──────────────────────────────────┘   │
-│                              │                                      │
-│  ┌───────────────────────────▼──────────────────────────────────┐   │
-│  │  FeatureProcessorJni (object)  ← JNIラッパー、外部非公開      │   │
-│  └───────────────────────────┬──────────────────────────────────┘   │
-│                              │ System.loadLibrary("cv_lab") │
-├──────────────────────────────┼──────────────────────────────────────┤
-│                    JNI 境界（単一交差点）                           │
-│                     jni_bridge.cpp                                  │
-├──────────────────────────────┼──────────────────────────────────────┤
-│                         C++ Layer                                   │
-│                              │                                      │
-│  ┌───────────────────────────▼──────────────────────────────────┐   │
-│  │  FeatureProcessor                                             │   │
-│  │   - std::mutex  (スレッド安全)                               │   │
-│  │   - setAlgorithm() / setParameter() / processFrame()         │   │
-│  │                                                               │   │
-│  │   ┌──────────────────────────────────────────────────────┐   │   │
-│  │   │  IFeatureDetector  《Strategy》                       │   │   │
-│  │   ├──────────────────────────────────────────────────────┤   │   │
-│  │   │  SIFTDetector  │  ORBDetector  │  AKAZEDetector      │   │   │
-│  │   └──────────────────────────────────────────────────────┘   │   │
-│  └───────────────────────────────────────────────────────────────┘   │
-│                          OpenCV (NDK .so)                           │
-│              core / imgproc / features2d                            │
-└─────────────────────────────────────────────────────────────────────┘
+Kotlin
+  Compose UI
+    MainScreen
+    ├── PluginSelector      TabRow（プラグイン一覧から動的生成）
+    ├── CameraPreview       CameraX + PreviewView
+    ├── ProcessingOverlay   outputType に応じて円 / 画像 / 線を描画
+    ├── StatsBar            件数・処理時間
+    └── ParameterPanel      Slider × n（paramDefs から動的生成）
+          │ collectAsStateWithLifecycle
+          ▼
+    MainViewModel（StateFlow<UiState>）
+          │ IProcessorApi（テスト時はモック）
+          ▼
+    ProcessorJni            System.loadLibrary("cv_lab")
+══════════ JNI 境界 ══════════
+C++（libcv_lab.so）
+    jni_bridge.cpp          型変換・例外変換・寿命管理のみ
+          ▼
+    ProcessorRegistry       プラグイン選択・排他制御・回転・時間計測
+          ▼
+    IProcessor
+    ├── SIFTProcessor / ORBProcessor / AKAZEProcessor
+    ├── CannyProcessor / MorphologyProcessor
+    └── HoughLinesProcessor / HoughCirclesProcessor
+          ▼
+    OpenCV（core / imgproc / features2d）
 ```
+
+`CameraPreview` のフレーム処理だけは、ViewModel を経由せず `ProcessorJni.processFrame` を直接呼ぶ。
+結果は `MainViewModel.onFrameResult` に渡す。
+
+---
+
+## 出力タイプ
+
+| 値 | OutputType | 描画 | プラグイン |
+|----|------------|------|-----------|
+| 0 | KEYPOINTS | 緑の円（`size` は直径） | SIFT, ORB, AKAZE, HoughCircles |
+| 1 | OVERLAY_IMAGE | グレースケール画像 | Canny, Morphology |
+| 2 | POINT_VECTORS | 黄色の線 | HoughLines |
+
+プラグインの追加手順は `design_decisions.md` の DD-15 を参照。
 
 ---
 
 ## データフロー
 
-### カメラフレーム処理（毎フレーム）
+### カメラフレーム処理（毎フレーム、CameraX 分析スレッド）
 
 ```
-CameraX (ImageAnalysis)
-  │  YUV_420_888 ImageProxy
-  │  バックグラウンドスレッド（単一executor）
+ImageAnalysis（YUV_420_888、640×480 を要求）
   ▼
-CameraPreview.kt : processFrame()
-  │  Y平面のみ抽出（ByteArray）+ rowStride正規化
+CameraPreview.analyzeFrame()
+  │  copyYPlane(): Y 平面のみ抽出し、行末パディングを除去
   ▼
-FeatureProcessorJni.processFrame(yuv, w, h, rotation)
-  │  JNI crossing
+ProcessorJni.processFrame(yuv, w, h, rotation)
   ▼
-FeatureProcessor::processFrame()
-  │  cv::Mat wrap (Y平面 = グレースケール)
-  │  cv::rotate (rotationDegrees)
-  │  detector_->detect()
-  │  処理時間計測
+ProcessorRegistry::processFrame()
+  │  cv::Mat でラップ → cv::rotate → current_->process(gray)
   ▼
-jni_bridge.cpp : JNI戻り値構築
-  │  float[] x, y, size 配列 + ProcessResult Java object
+jni_bridge.cpp: ProcessOutput を構築
   ▼
-MainViewModel.onFrameResult()
-  │  StateFlow.update() （スレッドセーフ）
+MainViewModel.onFrameResult()   StateFlow.update()
   ▼
-Compose recomposition
-  │  KeypointOverlay: 座標スケーリング → Canvas.drawCircle()
-  └  StatsBar: count / timeMs 更新
+ProcessingOverlay / StatsBar を再描画（メインスレッド）
 ```
 
-### パラメーター変更（スライダー操作）
+処理が間に合わない場合、古いフレームは破棄される（`STRATEGY_KEEP_ONLY_LATEST`）。
+処理中に例外が出た場合は、そのフレームだけを破棄する（DD-19）。
+
+### パラメーター変更（メインスレッド）
 
 ```
-Slider.onValueChange (メインスレッド)
-  │
+Slider → ParameterPanel → MainViewModel.onParameterChanged()
+  │  StateFlow 更新（即座に UI 反映）
   ▼
-ParameterPanel → MainScreen → MainViewModel.onParameterChanged(key, value)
-  │  StateFlow更新（即座にUI反映）
-  │
-  ▼
-FeatureProcessorJni.setParameter(key, value)  [JNI, メインスレッド]
-  │
-  ▼
-FeatureProcessor::setParameter() → detector_->setParameter()
-  └  内部状態更新 → 次フレームに反映
+ProcessorJni.setParameter() → ProcessorRegistry::setParameter()
+  └  次に処理するフレームから反映
 ```
+
+### 起動時・プラグイン切替
+
+`MainViewModel.loadPlugins()` が `listPlugins()` と `getPluginDefs()` で一覧とパラメーター定義を取得し、先頭のプラグインを選択する。
+切替時は、選択したプラグインのパラメーターをデフォルト値に戻す。
+
+---
+
+## スレッドモデル
+
+| スレッド | 処理内容 |
+|---------|---------|
+| メインスレッド | UI 描画、`init` / `destroy`、`selectPlugin` / `setParameter` |
+| CameraX 分析スレッド | `processFrame`、`onFrameResult` |
+| OpenCV 内部 | 並列処理は OpenCV のスレッドプールに任せる |
+
+ロックは 2 つある。
+
+| ロック | 場所 | 守るもの |
+|--------|------|---------|
+| `gLifetimeMutex` | `jni_bridge.cpp` | `gRegistry` と `gOutputClass` の寿命（DD-18） |
+| `mutex_` | `ProcessorRegistry` | 選択中プラグインとパラメーター（DD-06） |
+
+重い処理の実行中は、`setParameter` / `selectPlugin` / `destroy` がフレーム処理の完了を待つ。
 
 ---
 
@@ -111,44 +118,19 @@ cv_lab/
 ├── app/src/main/
 │   ├── cpp/
 │   │   ├── CMakeLists.txt
-│   │   ├── jni_bridge.cpp          JNI関数定義のみ（ロジックなし）
-│   │   ├── feature_processor.h/.cpp  Strategy保持・処理統括
-│   │   └── detectors/
-│   │       ├── i_feature_detector.h  Strategy interface
-│   │       ├── sift_detector.h/.cpp
-│   │       ├── orb_detector.h/.cpp
-│   │       └── akaze_detector.h/.cpp
+│   │   ├── jni_bridge.cpp
+│   │   ├── i_processor.h             IProcessor / OutputType / ParamDef
+│   │   ├── processor_registry.h/.cpp
+│   │   └── plugins/                  プラグイン（1 処理 1 クラス）
 │   └── java/com/hanzitong/cvlab/
-│       ├── MainActivity.kt          パーミッション + JNI init/destroy
-│       ├── jni/
-│       │   ├── FeatureProcessorJni.kt  唯一のJNIラッパー
-│       │   └── ProcessResult.kt
-│       ├── viewmodel/
-│       │   ├── MainViewModel.kt
-│       │   └── UiState.kt           Algorithm enum + ParameterDef + UiState
-│       └── ui/
-│           ├── MainScreen.kt        KeypointOverlay + StatsBar もここに
-│           ├── CameraPreview.kt
-│           ├── AlgorithmSelector.kt
-│           ├── ParameterPanel.kt
-│           └── theme/Theme.kt
-├── docs/
-│   ├── specification.md
-│   ├── architecture.md  （本文書）
-│   ├── design_decisions.md  ← 最重要
-│   ├── setup.md
-│   └── skeleton/         骨格コードのスナップショット
-└── gradle/libs.versions.toml
+│       ├── MainActivity.kt           パーミッション + JNI init/destroy
+│       ├── jni/                      IProcessorApi / ProcessorJni / ProcessOutput
+│       ├── viewmodel/                MainViewModel / UiState
+│       └── ui/                       MainScreen / CameraPreview / ProcessingOverlay
+│                                     ParameterPanel / PluginSelector / theme
+├── app/src/test/                     Kotlin ユニットテスト（JVM）
+├── app/src/androidTest/              JNI 統合テスト（端末）
+├── tests/                            C++ テスト（ホスト Linux）
+└── docs/
+    └── skeleton/                     初期骨格のスナップショット（現行の実装とは異なる）
 ```
-
----
-
-## スレッドモデル
-
-| スレッド | 処理内容 |
-|---------|---------|
-| メインスレッド | UI描画、StateFlow購読、スライダーイベント、`setAlgorithm`/`setParameter` JNI呼び出し |
-| CameraX分析スレッド | `processFrame` JNI呼び出し、`onFrameResult` コールバック |
-| （内部）OpenCV | SIFT等の並列処理はOpenCV内部スレッドプール任せ |
-
-`std::mutex` が `processFrame` / `setAlgorithm` / `setParameter` の競合を防ぐ。

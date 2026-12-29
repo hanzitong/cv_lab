@@ -60,14 +60,14 @@ Compose UI
                  │ JNI 境界
                  ▼
          jni_bridge.cpp → ProcessorRegistry → IProcessor（Plugin）
-                                               SIFT / ORB / AKAZE / Canny / ...
+                                               SIFT / ORB / AKAZE / Canny / HoughLines / HoughCircles / Morphology
 ```
 
 ### 新しいプラグインの追加手順（Kotlin 変更不要）
 
 1. `app/src/main/cpp/plugins/my_plugin.h/.cpp` を作成し `IProcessor` を実装する
 2. `processor_registry.cpp` の `ProcessorRegistry()` コンストラクタで `registerPlugin(std::make_unique<MyPlugin>())` を呼ぶ
-3. `CMakeLists.txt` にソースファイルを追加する
+3. `app/src/main/cpp/CMakeLists.txt` と `tests/CMakeLists.txt` にソースファイルを追加する
 4. 以上。Kotlin 側は何も変更しなくてよい。
 
 ---
@@ -84,6 +84,10 @@ C++ の `OutputType` enum と Kotlin の `ProcessOutput.outputType` は同じ in
 
 ### std::mutex の削除禁止
 `processFrame` は CameraX バックグラウンドスレッド、`setParameter/selectPlugin` はメインスレッドから呼ばれる。`mutex_` なしでは競合が発生する。
+`jni_bridge.cpp` の `gLifetimeMutex` は、処理中のフレームがある間に `destroy` が解放するのを防ぐ。JNI 関数を追加するときは先頭で共有ロックを取ること（DD-18）。
+
+### C++ 例外を JNI の外に出さない
+`processFrame` の C++ 例外は Java 例外に変換し、そのフレームだけを破棄する（DD-19）。スライダーの範囲内で例外が出る場合は、プラグイン側で値を制限すること。
 
 ### キーポイント座標マッピング（FIT_CENTER）
 C++ は回転後のフレーム座標でキーポイントを返す。`ProcessingOverlay.kt` では FIT_CENTER の min スケールで変換する：
@@ -108,7 +112,7 @@ C++ に渡すのは Y 平面のみ（グレースケール相当）。Y 平面 =
 
 | ファイル | 内容 |
 |---------|------|
-| `docs/design_decisions.md` | **最重要** — DD-01〜DD-17 全設計判断と根拠 |
+| `docs/design_decisions.md` | **最重要** — DD-01〜DD-19 全設計判断と根拠 |
 | `docs/specification.md` | 機能仕様・パラメーター一覧 |
 | `docs/architecture.md` | アーキテクチャ図・データフロー・スレッドモデル |
 | `docs/setup.md` | OpenCV SDK ダウンロード・環境構築手順 |

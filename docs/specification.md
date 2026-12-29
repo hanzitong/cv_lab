@@ -1,14 +1,15 @@
 # アプリ仕様書 — cv_lab
 
-バージョン: 1.0  
+バージョン: 1.1  
 作成日: 2026-05-16  
+更新日: 2026-12-30  
 対象端末: Google Pixel 7a
 
 ---
 
 ## 1. プロジェクト概要
 
-OpenCVの特徴量検出アルゴリズムをAndroidスマートフォンのカメラ映像に対してリアルタイムで実行し、各アルゴリズムの動作をスライダーでパラメーターを変えながら観察・比較できるアプリ。
+OpenCV の画像処理を Android スマートフォンのカメラ映像に対してリアルタイムで実行し、スライダーでパラメーターを変えながら動作を観察・比較できるアプリ。
 
 ---
 
@@ -17,14 +18,16 @@ OpenCVの特徴量検出アルゴリズムをAndroidスマートフォンのカ�
 | ID  | 機能 | 詳細 |
 |-----|------|------|
 | F-1 | カメラプレビュー | バックカメラのリアルタイム映像をプレビュー表示 |
-| F-2 | 特徴量検出オーバーレイ | 検出されたキーポイントを緑の円でカメラ映像上にリアルタイム描画 |
-| F-3 | アルゴリズム切替 | SIFT / ORB / AKAZE からタブで1つ選択 |
-| F-4 | パラメーター調整 | 各アルゴリズムのパラメーターをスライダーでリアルタイム変更 |
-| F-5 | 統計情報表示 | 検出キーポイント数・処理時間（ms）を画面下部に表示 |
+| F-2 | 処理結果のオーバーレイ | 出力タイプに応じて円・グレースケール画像・線をカメラ映像上に描画 |
+| F-3 | 処理の切替 | 登録済みプラグインからタブで 1 つ選択 |
+| F-4 | パラメーター調整 | 各プラグインのパラメーターをスライダーでリアルタイム変更 |
+| F-5 | 統計情報表示 | 処理時間（ms）と件数を画面下部に表示 |
+
+F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors` として表示する。OVERLAY_IMAGE では処理時間のみ表示する。
 
 ---
 
-## 3. 対象アルゴリズムとパラメーター
+## 3. プラグインとパラメーター
 
 ### SIFT
 
@@ -46,6 +49,8 @@ OpenCVの特徴量検出アルゴリズムをAndroidスマートフォンのカ�
 | edgeThreshold | 1 – 63 | 31 |
 | fastThreshold | 1 – 40 | 20 |
 
+ピラミッド最上段が 1px 未満になる組み合わせ（例: scaleFactor 2.0 と nLevels 16）では、段数を画像サイズに収まる数に自動で制限する。
+
 ### AKAZE
 
 | パラメーター | 範囲 | デフォルト |
@@ -53,6 +58,47 @@ OpenCVの特徴量検出アルゴリズムをAndroidスマートフォンのカ�
 | threshold | 0.0001 – 0.01 | 0.001 |
 | nOctaves | 1 – 8 | 4 |
 | nOctaveLayers | 1 – 8 | 4 |
+
+### Canny
+
+| パラメーター | 範囲 | デフォルト |
+|-------------|------|---------|
+| threshold1 | 0 – 300 | 50 |
+| threshold2 | 0 – 300 | 150 |
+| apertureSize | 3 – 7（偶数は次の奇数に丸める） | 3 |
+
+### HoughLines
+
+前処理として GaussianBlur（5×5）と Canny（50, 150）を適用する。
+
+| パラメーター | 範囲 | デフォルト |
+|-------------|------|---------|
+| rho | 1 – 5 | 1 |
+| threshold | 10 – 200 | 80 |
+| minLineLength | 10 – 300 | 50 |
+| maxLineGap | 0 – 100 | 10 |
+
+### HoughCircles
+
+前処理として GaussianBlur（9×9）を適用する。検出した円は実寸で描画する。
+
+| パラメーター | 範囲 | デフォルト |
+|-------------|------|---------|
+| dp | 1 – 3 | 1.5 |
+| minDist | 10 – 300 | 50 |
+| param1 | 50 – 300 | 100 |
+| param2 | 10 – 100 | 30 |
+| minRadius | 0 – 200 | 10 |
+| maxRadius | 1 – 500 | 200 |
+
+### Morphology
+
+| パラメーター | 範囲 | デフォルト |
+|-------------|------|---------|
+| operation | 0=Erosion, 1=Dilation, 2=Opening, 3=Closing, 4=Gradient, 5=TopHat, 6=BlackHat | 4 |
+| kernelShape | 0=RECT, 1=CROSS, 2=ELLIPSE | 2 |
+| kernelSize | 1 – 21（偶数は次の奇数に丸める） | 5 |
+| iterations | 1 – 5 | 1 |
 
 ---
 
@@ -73,21 +119,17 @@ OpenCVの特徴量検出アルゴリズムをAndroidスマートフォンのカ�
 ## 5. JNI インターフェース
 
 ```
-// Kotlin → C++
 init()
 destroy()
-setAlgorithm(type: Int)              // 0=SIFT, 1=ORB, 2=AKAZE
+listPlugins(): Array<String>
+getPluginDefs(name: String): Array<String>   // "key|displayName|min|max|default|isInt"
+selectPlugin(name: String)
 setParameter(key: String, value: Float)
-processFrame(yuvBytes: ByteArray, width: Int, height: Int, rotationDegrees: Int): ProcessResult
-
-// C++ → Kotlin（戻り値）
-ProcessResult:
-  keypointX: FloatArray    // カメラフレーム内のx座標（px）
-  keypointY: FloatArray    // カメラフレーム内のy座標（px）
-  keypointSize: FloatArray // キーポイントの近傍サイズ
-  count: Int
-  processingTimeMs: Float
+processFrame(yuvBytes: ByteArray, width: Int, height: Int, rotationDegrees: Int): ProcessOutput
 ```
+
+`processFrame` は、`init` 前または `destroy` 後に呼ぶと `IllegalStateException`、処理中に C++ 例外が発生すると `RuntimeException` を投げる。
+`ProcessOutput` の構造は `design_decisions.md` の DD-16 を参照。
 
 ---
 
@@ -95,19 +137,17 @@ ProcessResult:
 
 ```
 ┌──────────────────────────────────────┐
-│  [SIFT]  [ORB]  [AKAZE]              │  ← TabRow
+│  [AKAZE] [Canny] … [ORB] [SIFT]      │  ← TabRow（名前順）
 ├──────────────────────────────────────┤
 │                                      │
 │   カメラプレビュー                   │
-│   ＋ キーポイントオーバーレイ(Canvas)│
+│   ＋ 処理結果のオーバーレイ(Canvas)  │
 │                                      │
-│  ┌── Keypoints: 342  |  18 ms ──┐   │  ← StatsBar（半透明）
-│  └─────────────────────────────┘   │
+│   Keypoints: 342  |  18 ms           │  ← StatsBar（半透明）
 ├──────────────────────────────────────┤
-│  nFeatures        ──●──────  500     │
-│  contrastThresh   ────●────  0.04   │  ← ParameterPanel
-│  sigma            ──────●──  1.6    │
-│  ...（最大5項目）                    │
+│  Max Features     ──●──────  500     │
+│  Scale Factor     ─●───────  1.2000  │  ← ParameterPanel
+│  ...                                 │
 └──────────────────────────────────────┘
 ```
 

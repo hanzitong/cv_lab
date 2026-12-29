@@ -394,6 +394,40 @@ class ProcessorJniTest {
         assertNotNull(out)
     }
 
+    @Test
+    fun processFrame_afterDestroy_throwsIllegalState() {
+        ProcessorJni.destroy()
+        assertThrows(IllegalStateException::class.java) {
+            ProcessorJni.processFrame(makeCheckerboard(), W, H, 0)
+        }
+    }
+
+    @Test
+    fun ORB_maxScaleAndLevels_doesNotCrash() {
+        ProcessorJni.selectPlugin("ORB")
+        ProcessorJni.setParameter("scaleFactor", 2.0f)
+        ProcessorJni.setParameter("nLevels", 16f)
+        assertNotNull(ProcessorJni.processFrame(makeCheckerboard(), W, H, 0))
+    }
+
+    @Test
+    fun destroy_whileProcessing_doesNotCrash() {
+        repeat(20) {
+            val worker = Thread {
+                try {
+                    while (true) ProcessorJni.processFrame(makeCheckerboard(), W, H, 0)
+                } catch (e: IllegalStateException) {
+                    // destroy 後の呼び出しは例外で終わる
+                }
+            }
+            worker.start()
+            Thread.sleep(10)
+            ProcessorJni.destroy()
+            worker.join()
+            ProcessorJni.init()
+        }
+    }
+
     // ─── Morphology (OVERLAY_IMAGE) ───────────────────────────────────────────
 
     @Test

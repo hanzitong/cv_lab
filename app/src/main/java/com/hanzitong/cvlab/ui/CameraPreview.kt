@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hanzitong.cvlab.jni.ProcessorJni
 import com.hanzitong.cvlab.jni.ProcessOutput
+import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -95,7 +96,7 @@ fun CameraPreview(
 
 /**
  * ImageProxy から Y 平面を抽出して JNI processFrame を呼ぶ（DD-07参照）。
- * rowStride が width より大きい場合は行ごとにパディングを除去する。
+ * 処理中に例外が出た場合はそのフレームだけを破棄する（DD-19参照）。
  */
 private fun analyzeFrame(
     imageProxy: ImageProxy,
@@ -106,20 +107,7 @@ private fun analyzeFrame(
         val height    = imageProxy.height
         val rotation  = imageProxy.imageInfo.rotationDegrees
         val yPlane    = imageProxy.planes[0]
-        val rowStride = yPlane.rowStride
-        val yBuffer   = yPlane.buffer
-
-        val yData: ByteArray = if (rowStride == width) {
-            ByteArray(yBuffer.remaining()).also { yBuffer.get(it) }
-        } else {
-            ByteArray(width * height).also { dst ->
-                val rowBuf = ByteArray(rowStride)
-                for (row in 0 until height) {
-                    yBuffer.get(rowBuf)
-                    rowBuf.copyInto(dst, row * width, 0, width)
-                }
-            }
-        }
+        val yData     = copyYPlane(yPlane.buffer, yPlane.rowStride, width, height)
 
         val output = ProcessorJni.processFrame(yData, width, height, rotation)
 
@@ -132,4 +120,23 @@ private fun analyzeFrame(
     } finally {
         imageProxy.close()
     }
+}
+
+/**
+ * Y 平面を width * height の連続した配列にコピーし、行末のパディングを除去する。
+ * 最終行の後ろにはパディングが無い端末があるため、各行とも width バイトだけを読む。
+ */
+internal fun copyYPlane(buffer: ByteBuffer, rowStride: Int, width: Int, height: Int): ByteArray {
+    val src  = buffer.duplicate()
+    val base = src.position()
+    val dst  = ByteArray(width * height)
+    if (rowStride == width) {
+        src.get(dst)
+    } else {
+        for (row in 0 until height) {
+            src.position(base + row * rowStride)
+            src.get(dst, row * width, width)
+        }
+    }
+    return dst
 }
