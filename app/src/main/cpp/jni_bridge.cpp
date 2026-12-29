@@ -3,6 +3,9 @@
 #include "processor_registry.h"
 
 #include <cstring>
+#include <exception>
+#include <mutex>
+#include <shared_mutex>
 #include <string>
 
 #define LOG_TAG "cv_lab"
@@ -10,6 +13,11 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  LOG_TAG, __VA_ARGS__)
 
 static ProcessorRegistry* gRegistry = nullptr;
+
+// gRegistry と gOutputClass の寿命を守るロック（DD-18参照）。
+// init / destroy は排他ロック、それ以外の JNI 関数は共有ロックを取る。
+// これにより destroy は処理中のフレームが終わるまで待ってから解放する。
+static std::shared_mutex gLifetimeMutex;
 
 // ProcessOutput のクラス参照とコンストラクタ ID をキャッシュ（DD-13参照）
 static jclass    gOutputClass = nullptr;
@@ -37,6 +45,13 @@ static void cacheOutputClass(JNIEnv* env) {
     }
 }
 
+static void throwJava(JNIEnv* env, const char* className, const char* message) {
+    jclass cls = env->FindClass(className);
+    if (!cls) return;  // FindClass が送出した例外をそのまま伝える
+    env->ThrowNew(cls, message);
+    env->DeleteLocalRef(cls);
+}
+
 // floatArray にデータを書き込むユーティリティ
 static void fillFloatArray(JNIEnv* env, jfloatArray arr, const float* data, int n) {
     if (n > 0) env->SetFloatArrayRegion(arr, 0, n, data);
@@ -46,9 +61,16 @@ extern "C" {
 
 JNIEXPORT void JNICALL
 Java_com_hanzitong_cvlab_jni_ProcessorJni_init(JNIEnv* env, jobject) {
+    std::unique_lock<std::shared_mutex> lifetime(gLifetimeMutex);
     if (gRegistry) {
         LOGI("init called while already initialized — reinitializing");
         delete gRegistry;
+        gRegistry = nullptr;
+        if (gOutputClass) {
+            env->DeleteGlobalRef(gOutputClass);
+            gOutputClass = nullptr;
+            gOutputCtor  = nullptr;
+        }
     }
     gRegistry = new ProcessorRegistry();
     cacheOutputClass(env);
@@ -57,6 +79,7 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_init(JNIEnv* env, jobject) {
 
 JNIEXPORT void JNICALL
 Java_com_hanzitong_cvlab_jni_ProcessorJni_destroy(JNIEnv* env, jobject) {
+    std::unique_lock<std::shared_mutex> lifetime(gLifetimeMutex);
     delete gRegistry;
     gRegistry = nullptr;
 
@@ -71,6 +94,7 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_destroy(JNIEnv* env, jobject) {
 // プラグイン一覧を String[] として返す
 JNIEXPORT jobjectArray JNICALL
 Java_com_hanzitong_cvlab_jni_ProcessorJni_listPlugins(JNIEnv* env, jobject) {
+    std::shared_lock<std::shared_mutex> lifetime(gLifetimeMutex);
     if (!gRegistry) return env->NewObjectArray(0, env->FindClass("java/lang/String"), nullptr);
 
     auto names = gRegistry->listPlugins();
@@ -90,6 +114,7 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_listPlugins(JNIEnv* env, jobject) {
 JNIEXPORT jobjectArray JNICALL
 Java_com_hanzitong_cvlab_jni_ProcessorJni_getPluginDefs(
         JNIEnv* env, jobject, jstring jname) {
+    std::shared_lock<std::shared_mutex> lifetime(gLifetimeMutex);
     const char* cname = env->GetStringUTFChars(jname, nullptr);
     auto defs = gRegistry ? gRegistry->getParamDefs(cname ? cname : "") : std::vector<ParamDef>{};
     if (cname) env->ReleaseStringUTFChars(jname, cname);
@@ -115,6 +140,7 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_getPluginDefs(
 JNIEXPORT void JNICALL
 Java_com_hanzitong_cvlab_jni_ProcessorJni_selectPlugin(
         JNIEnv* env, jobject, jstring jname) {
+    std::shared_lock<std::shared_mutex> lifetime(gLifetimeMutex);
     if (!gRegistry) return;
     const char* name = env->GetStringUTFChars(jname, nullptr);
     if (name) {
@@ -126,10 +152,16 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_selectPlugin(
 JNIEXPORT void JNICALL
 Java_com_hanzitong_cvlab_jni_ProcessorJni_setParameter(
         JNIEnv* env, jobject, jstring jkey, jfloat value) {
+    std::shared_lock<std::shared_mutex> lifetime(gLifetimeMutex);
     if (!gRegistry) return;
     const char* key = env->GetStringUTFChars(jkey, nullptr);
     if (key) {
-        gRegistry->setParameter(key, value);
+        // UI スレッドから呼ばれるため、失敗しても Java 例外にはせず直前の設定で続行する
+        try {
+            gRegistry->setParameter(key, value);
+        } catch (const std::exception& e) {
+            LOGE("setParameter(%s, %g) failed: %s", key, value, e.what());
+        }
         env->ReleaseStringUTFChars(jkey, key);
     }
 }
@@ -138,9 +170,12 @@ JNIEXPORT jobject JNICALL
 Java_com_hanzitong_cvlab_jni_ProcessorJni_processFrame(
         JNIEnv* env, jobject,
         jbyteArray yuvBytes, jint width, jint height, jint rotationDegrees) {
+    std::shared_lock<std::shared_mutex> lifetime(gLifetimeMutex);
 
     if (!gRegistry || !gOutputClass || !gOutputCtor) {
         LOGE("processFrame called before init or class cache is broken");
+        throwJava(env, "java/lang/IllegalStateException",
+                  "ProcessorJni is not initialized");
         return nullptr;
     }
 
@@ -150,8 +185,18 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_processFrame(
         return nullptr;
     }
 
-    IProcessor::Output r = gRegistry->processFrame(
-        reinterpret_cast<uint8_t*>(yuv), width, height, rotationDegrees);
+    // C++ 例外が JNI 境界を越えるとプロセスごと終了するため、ここで Java 例外に変換する。
+    // 呼び出し側（CameraPreview.analyzeFrame）はそのフレームだけを破棄して続行する（DD-19参照）
+    IProcessor::Output r;
+    try {
+        r = gRegistry->processFrame(
+            reinterpret_cast<uint8_t*>(yuv), width, height, rotationDegrees);
+    } catch (const std::exception& e) {
+        env->ReleaseByteArrayElements(yuvBytes, yuv, JNI_ABORT);
+        LOGE("processFrame failed: %s", e.what());
+        throwJava(env, "java/lang/RuntimeException", e.what());
+        return nullptr;
+    }
     env->ReleaseByteArrayElements(yuvBytes, yuv, JNI_ABORT);
 
     // 各フィールドを初期化（使わない型は空配列）

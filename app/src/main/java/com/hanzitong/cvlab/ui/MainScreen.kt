@@ -40,8 +40,12 @@ fun MainScreen(viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxSize()
             )
             StatsBar(
-                count    = state.keypointCount,
-                timeMs   = state.processingTimeMs,
+                text     = statsText(
+                    outputType    = state.outputType,
+                    keypointCount = state.keypointCount,
+                    vectorCount   = state.arrowStartX.size,
+                    timeMs        = state.processingTimeMs
+                ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -57,10 +61,19 @@ fun MainScreen(viewModel: MainViewModel) {
     }
 }
 
+/** 出力タイプに応じた統計表示。OVERLAY_IMAGE には件数の概念がないため処理時間だけを出す */
+internal fun statsText(outputType: Int, keypointCount: Int, vectorCount: Int, timeMs: Float): String {
+    val time = "${timeMs.toInt()} ms"
+    return when (outputType) {
+        1    -> time
+        2    -> "Vectors: $vectorCount  |  $time"
+        else -> "Keypoints: $keypointCount  |  $time"
+    }
+}
+
 @Composable
 private fun StatsBar(
-    count: Int,
-    timeMs: Float,
+    text: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -68,7 +81,7 @@ private fun StatsBar(
         modifier = modifier
     ) {
         Text(
-            text     = "Keypoints: $count  |  ${timeMs.toInt()} ms",
+            text     = text,
             color    = Color.White,
             style    = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)

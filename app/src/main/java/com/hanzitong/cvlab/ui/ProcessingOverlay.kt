@@ -39,7 +39,8 @@ private fun KeypointCanvas(state: UiState, modifier: Modifier) {
         for (i in state.keypointX.indices) {
             val sx = state.keypointX[i]   * scale + offsetX
             val sy = state.keypointY[i]   * scale + offsetY
-            val r  = (state.keypointSize[i] / 2f * scale).coerceIn(3f, 30f)
+            // size は直径。上限を設けると HoughCircles の円が実寸で表示されない
+            val r  = (state.keypointSize[i] / 2f * scale).coerceAtLeast(3f)
             drawCircle(
                 color  = Color.Green,
                 radius = r,

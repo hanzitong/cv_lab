@@ -1,5 +1,7 @@
 #include "orb_processor.h"
 
+#include <algorithm>
+
 ORBProcessor::ORBProcessor() { rebuild(); }
 
 void ORBProcessor::rebuild() {
@@ -27,9 +29,23 @@ void ORBProcessor::setParameter(const std::string& key, float value) {
     rebuild();
 }
 
+// 画像ピラミッドの最上段が 1px 未満になると cv::resize が例外を投げるため、
+// 画像サイズと scaleFactor から実際に作れる段数までに制限する
+int ORBProcessor::usableLevels(const cv::Size& size) const {
+    const double minSide = std::min(size.width, size.height);
+    int    levels = 1;
+    double scale  = scaleFactor_;
+    while (levels < nLevels_ && minSide / scale >= 1.0) {
+        ++levels;
+        scale *= scaleFactor_;
+    }
+    return levels;
+}
+
 IProcessor::Output ORBProcessor::process(const cv::Mat& gray) {
     Output out;
     out.outputType = OutputType::KEYPOINTS;
+    detector_->setNLevels(usableLevels(gray.size()));
     detector_->detect(gray, out.keypoints);
     return out;
 }
