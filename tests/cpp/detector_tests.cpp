@@ -95,6 +95,22 @@ TEST_F(ORBProcessorTest, MultipleProcessCalls_AreConsistent) {
     EXPECT_EQ(size1, size2);
 }
 
+// scaleFactor と nLevels がともに大きいとピラミッド最上段が 1px 未満になり、
+// cv::resize が例外を投げていた
+TEST_F(ORBProcessorTest, AllScaleAndLevelCombinations_DoNotThrow) {
+    for (const auto& size : {cv::Size(64, 48), cv::Size(W, H), cv::Size(640, 480)}) {
+        const auto img = TestImage::checkerboard(size.width, size.height);
+        for (float scale : {1.1f, 1.5f, 2.0f}) {
+            for (int levels : {1, 8, 16}) {
+                proc.setParameter("scaleFactor", scale);
+                proc.setParameter("nLevels", static_cast<float>(levels));
+                EXPECT_NO_THROW(proc.process(img))
+                    << size << " scale=" << scale << " levels=" << levels;
+            }
+        }
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SIFTProcessor
 // ─────────────────────────────────────────────────────────────────────────────
