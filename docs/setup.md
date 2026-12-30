@@ -49,7 +49,7 @@ sdk.dir=/Users/yourname/Library/Android/sdk
 opencv.sdk.path=/path/to/OpenCV-android-sdk
 ```
 
-> `local.properties` は `.gitignore` に追加することを推奨。
+> `local.properties` は `.gitignore` 済みなので、git は追跡しない。
 
 ---
 
@@ -57,12 +57,8 @@ opencv.sdk.path=/path/to/OpenCV-android-sdk
 
 1. Android Studio で `cv_lab/` ディレクトリを開く
 2. Gradle Sync を実行（自動で促される場合はそのまま実行）
-3. Gradle Wrapper が存在しない場合: Android Studio が自動的に生成を提案する
 
-コマンドラインからの生成が必要な場合:
-```bash
-gradle wrapper --gradle-version 8.7
-```
+Gradle Wrapper（`gradlew`、`gradlew.bat`、`gradle/wrapper/gradle-wrapper.jar`）はリポジトリに含まれている。Android Studio を使わないときは、ターミナルから次の「5. ビルドと実行」の `./gradlew` をそのまま実行できる。
 
 ---
 

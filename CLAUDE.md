@@ -12,7 +12,7 @@ OpenCV処理（特徴量検出・エッジ検出等）をAndroid（Pixel 7a）�
 
 1. `local.properties.template` を `local.properties` にコピー
 2. `opencv.sdk.path` に OpenCV Android SDK のパスを設定（`docs/setup.md` 参照）
-3. Android Studio で開いて Gradle Sync（`gradlew` は Android Studio が生成）
+3. `gradlew` はリポジトリに含まれている。ターミナルから下の `./gradlew` を実行するか、Android Studio で開いて Gradle Sync する
 
 ```bash
 # デバッグビルド

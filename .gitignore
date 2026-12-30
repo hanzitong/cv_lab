@@ -1,6 +1,10 @@
 # Android / Gradle
 .gradle/
-local.properties        # local.properties.template をコピーして設定
+# local.properties.template をコピーして設定する。
+# .gitignore では行の途中の # はコメントにならないので、コメントは別の行に書く。
+local.properties
+# AGP が CMake の中間ファイルを置くディレクトリ。
+.cxx/
 app/release/
 *.apk
 *.aab
@@ -58,6 +62,8 @@ opencv/
 build/
 Build/
 build-*/
+# CLAUDE.md の手順で、C++ のホストテストをビルドするディレクトリ。
+build_tests/
 
 # CMake generated files
 CMakeFiles/
