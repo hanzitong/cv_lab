@@ -226,7 +226,7 @@ class MainViewModelTest {
     fun `onParameterChanged updates target parameter value`() {
         viewModel.loadPlugins()
         viewModel.onParameterChanged("nFeatures", 1000f)
-        assertEquals(1000f, viewModel.uiState.value.parameters["nFeatures"], 0f)
+        assertEquals(1000f, viewModel.uiState.value.parameters["nFeatures"]!!, 0f)
     }
 
     @Test
@@ -255,7 +255,7 @@ class MainViewModelTest {
         viewModel.onPluginSelected("ORB")
         viewModel.onParameterChanged("nFeatures", 200f)
         viewModel.onParameterChanged("scaleFactor", 1.4f)
-        assertEquals(200f, viewModel.uiState.value.parameters["nFeatures"], 0f)
+        assertEquals(200f, viewModel.uiState.value.parameters["nFeatures"]!!, 0f)
         assertEquals(1.4f, viewModel.uiState.value.parameters["scaleFactor"]!!, 0.0001f)
     }
 
@@ -264,7 +264,7 @@ class MainViewModelTest {
         viewModel.loadPlugins()
         viewModel.onParameterChanged("nFeatures", 100f)
         viewModel.onParameterChanged("nFeatures", 500f)
-        assertEquals(500f, viewModel.uiState.value.parameters["nFeatures"], 0f)
+        assertEquals(500f, viewModel.uiState.value.parameters["nFeatures"]!!, 0f)
     }
 
     // ─── onFrameResult ────────────────────────────────────────────────────────
