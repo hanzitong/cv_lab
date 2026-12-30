@@ -112,7 +112,7 @@ C++ に渡すのは Y 平面のみ（グレースケール相当）。Y 平面 =
 
 | ファイル | 内容 |
 |---------|------|
-| `docs/design_decisions.md` | **最重要** — DD-01〜DD-19 全設計判断と根拠 |
+| `docs/design_decisions.md` | **最重要** — DD-01〜DD-20 全設計判断と根拠 |
 | `docs/specification.md` | 機能仕様・パラメーター一覧 |
 | `docs/architecture.md` | アーキテクチャ図・データフロー・スレッドモデル |
 | `docs/setup.md` | OpenCV SDK ダウンロード・環境構築手順 |
@@ -122,4 +122,6 @@ C++ に渡すのは Y 平面のみ（グレースケール相当）。Y 平面 =
 
 ## OpenCV モジュール
 
-使用するのは `core`, `imgproc`, `features2d` のみ。`xfeatures2d`（SURF）は採用しない（DD-01）。
+使用するのは `core`, `imgproc`, `features2d` のみ。`xfeatures2d`（SURF）は採用しない（DD-09）。
+
+OpenCV Android SDK は 4.x 系列の最新版を使い、5.x 系列は使わない（DD-20）。5.x 系列の公式の SDK には AKAZE がなく、`features2d` も `features` に名前が変わっているため、ビルドできない。

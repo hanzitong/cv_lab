@@ -137,6 +137,8 @@
 
 **必要なモジュール**: `core`, `imgproc`, `features2d` のみ。（`xfeatures2d` は不要 — SURFは採用しない）
 
+**使う版**: 4.x 系列の最新版を使う（DD-20）。
+
 ---
 
 ## DD-10: minSdk = 33（Android 13）
@@ -297,6 +299,27 @@ screenY = keypointY * scale + offsetY
 - `setParameter` はメインスレッドから呼ばれ、Java 例外にするとアプリが終了するため、ログのみとする。
 
 **注意**: これは最後の防御である。スライダーの範囲内で例外が出る場合は、プラグイン側で値を制限すること（例: `ORBProcessor::usableLevels`）。
+
+---
+
+## DD-20: OpenCV Android SDK は 4.x 系列の最新版を使う（5.x 系列は使わない）
+
+**前提**: OpenCV は、4.x 系列と 5.x 系列の2つを並行してリリースしている。4.x 系列の保守も続いており、4.14.0 は 5.0.0 より後にリリースされた。開発者は、DD-09 の方式で、OpenCV の GitHub のリリースのページから SDK の zip をダウンロードする。
+
+**判断**: 開発者は、4.x 系列の最新版の OpenCV Android SDK を使う。2026-12-30 の時点では、4.14.0（`opencv-4.14.0-android-sdk.zip`）である。5.x 系列（5.0.0 以降）は使わない。
+
+**根拠**:
+- 5.x 系列の公式の Android SDK では、AKAZE を使えない。5.x 系列で、AKAZE は OpenCV の本体のリポジトリから、`opencv_contrib` リポジトリの `xfeatures2d` モジュールに移った。公式の Android SDK の zip には、`opencv_contrib` のモジュールが入っていない。そのため、5.x 系列の SDK では `AKAZEProcessor` をコンパイルできない。
+- 5.x 系列では、`features2d` モジュールの名前が `features` に変わった。`app/src/main/cpp/CMakeLists.txt` の `find_package(OpenCV REQUIRED core imgproc features2d)` は、5.x 系列の SDK では `features2d` を見つけられずに失敗する。
+
+**却下した代替案**:
+- *5.x 系列にして、AKAZE のプラグインを外す*: SIFT・ORB・AKAZE の特徴量検出を、同じカメラ映像の上で比べられなくなる。
+- *5.x 系列の OpenCV を、`opencv_contrib` と合わせて Android 向けに自分でビルドする*: 開発者ごとに OpenCV のビルドが必要になる。また、DD-09 の「`xfeatures2d` は不要」という決定を変える必要がある。
+
+**5.x 系列に移るときに必要な作業**:
+1. AKAZE のプラグインを外すか、`opencv_contrib` を含めた SDK を用意する。
+2. `app/src/main/cpp/CMakeLists.txt` と `tests/CMakeLists.txt` の `find_package` の `features2d` を `features` に変える。
+3. ほかの API（`imgproc` の関数など）の変更を確かめる。この確認は、まだしていない。
 
 ---
 
