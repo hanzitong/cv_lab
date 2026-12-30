@@ -19,9 +19,10 @@ SDK Tools タブ:
 
 ## 2. OpenCV Android SDK のダウンロード
 
-1. 最新の OpenCV Android SDK をダウンロード:
+1. 4.x 系列の最新版の OpenCV Android SDK をダウンロード（DD-20）:
    - URL: https://github.com/opencv/opencv/releases
-   - ファイル名: `opencv-4.x.x-android-sdk.zip`（4.9.0 または最新版）
+   - ファイル名: `opencv-4.14.0-android-sdk.zip`（2026-12-30 の時点の 4.x 系列の最新版）
+   - 5.x 系列（`opencv-5.x.x-android-sdk.zip`）は使わない。5.x 系列の公式の SDK には AKAZE が入っておらず、cv_lab をビルドできない。
 
 2. 任意のディレクトリに展開:
    ```

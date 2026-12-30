@@ -108,7 +108,7 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 |---------|------|
 | UI / カメラ制御 | Kotlin + CameraX + Jetpack Compose |
 | JNIブリッジ | JNI（C++ ↔ Kotlin） |
-| 画像処理 | C++17 + OpenCV 4.x (NDK) |
+| 画像処理 | C++17 + OpenCV 4.x 系列 (NDK)。5.x 系列は使わない（DD-20） |
 | ビルド | CMake 3.22+ + Android NDK + Gradle 8.7 |
 | 状態管理 | ViewModel + StateFlow (MVVM) |
 | 最低SDK | API 33（Android 13） |
