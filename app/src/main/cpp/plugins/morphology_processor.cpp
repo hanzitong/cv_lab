@@ -6,7 +6,8 @@ std::vector<ParamDef> MorphologyProcessor::param_defs() const {
         {"operation",   "Operation",    0.f,  6.f,  4.f,  true},
         // 0=RECT 1=CROSS 2=ELLIPSE
         {"kernelShape", "Kernel Shape", 0.f,  2.f,  2.f,  true},
-        {"kernelSize",  "Kernel Size",  1.f,  21.f, 5.f,  true,  2.f},
+        {"kernelWidth",  "Kernel Width (px)",  1.f,  21.f, 5.f,  true,  2.f},
+        {"kernelHeight", "Kernel Height (px)", 1.f,  21.f, 5.f,  true,  2.f},
         {"iterations",  "Iterations",   1.f,  5.f,  1.f,  true},
     };
 }
@@ -14,7 +15,8 @@ std::vector<ParamDef> MorphologyProcessor::param_defs() const {
 void MorphologyProcessor::set_parameter(const std::string& key, float value) {
     if      (key == "operation")   operation_   = static_cast<int>(value);
     else if (key == "kernelShape") kernel_shape_ = static_cast<int>(value);
-    else if (key == "kernelSize")  kernel_size_  = static_cast<int>(value) | 1;  // 奇数に丸める
+    else if (key == "kernelWidth")  kernel_width_px_  = static_cast<int>(value) | 1;  // 奇数に丸める
+    else if (key == "kernelHeight") kernel_height_px_ = static_cast<int>(value) | 1;  // 奇数に丸める
     else if (key == "iterations")  iterations_  = static_cast<int>(value);
 }
 
@@ -25,7 +27,7 @@ cv::Mat MorphologyProcessor::build_kernel() const {
         case 2:  shape = cv::MORPH_ELLIPSE; break;
         default: shape = cv::MORPH_RECT;    break;
     }
-    return cv::getStructuringElement(shape, {kernel_size_, kernel_size_});
+    return cv::getStructuringElement(shape, {kernel_width_px_, kernel_height_px_});
 }
 
 int MorphologyProcessor::cv_morph_op() const {

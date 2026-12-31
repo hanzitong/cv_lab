@@ -463,7 +463,8 @@ class ProcessorJniTest {
         val defs = ProcessorJni.getPluginDefs("Morphology")
         val keys = defs.map { it.split("|")[0] }.toSet()
         assertTrue(keys.contains("operation"))
-        assertTrue(keys.contains("kernelSize"))
+        assertTrue(keys.contains("kernelWidth"))
+        assertTrue(keys.contains("kernelHeight"))
         assertTrue(keys.contains("iterations"))
         assertTrue(keys.contains("kernelShape"))
     }
@@ -631,5 +632,36 @@ class ProcessorJniTest {
         ProcessorJni.selectPlugin("HoughCircles")
         val out = ProcessorJni.processFrame(makeUniform(), W, H, 0)
         assertEquals(0, out.keypointCount)
+    }
+
+    // ─── すべてのスライダーの端（issue #23） ─────────────────────────────────────
+    // SIFT の Precise Upscale と AKAZE の Max Points は、OpenCV 4.8.0 と 4.9.0 で足された引数なので、
+    // ホストテスト（OpenCV 4.5.4）では確かめられない。端末の SDK（4.14.0）で確かめる
+
+    @Test
+    fun everyParameterAtMinAndMax_doesNotThrow() {
+        val frame = makeCheckerboard()
+        for (pluginName in ProcessorJni.listPlugins()) {
+            val paramDefStrings = ProcessorJni.getPluginDefs(pluginName)
+            for (paramDefString in paramDefStrings) {
+                val fields = paramDefString.split("|")
+                val paramKey = fields[0]
+                for (extremeValue in listOf(fields[2].toFloat(), fields[3].toFloat())) {
+                    ProcessorJni.selectPlugin(pluginName)
+                    // 既定の値に戻してから、1本だけを端に動かす
+                    paramDefStrings.forEach { otherDef ->
+                        val otherFields = otherDef.split("|")
+                        ProcessorJni.setParameter(otherFields[0], otherFields[4].toFloat())
+                    }
+                    ProcessorJni.setParameter(paramKey, extremeValue)
+                    try {
+                        ProcessorJni.processFrame(frame, W, H, 0)
+                        ProcessorJni.processFrame(frame, W, H, 0)
+                    } catch (e: RuntimeException) {
+                        throw AssertionError("$pluginName/$paramKey=$extremeValue threw ${e.message}", e)
+                    }
+                }
+            }
+        }
     }
 }

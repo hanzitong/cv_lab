@@ -17,5 +17,9 @@ private:
     float threshold_     = 0.001f;
     int   n_octaves_      = 4;
     int   n_octave_layers_ = 4;
+    // 0=DIFF_PM_G1 1=DIFF_PM_G2 2=DIFF_WEICKERT 3=DIFF_CHARBONNIER。非線形な拡散の式
+    int   diffusivity_type_ = 1;
+    // 返す点の数の上限。0 のときは、上限なし（OpenCV の -1）にする
+    int   max_points_      = 0;
     cv::Ptr<cv::AKAZE> detector_;
 };

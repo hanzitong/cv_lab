@@ -14,7 +14,9 @@ public:
 private:
     // 0=Erosion 1=Dilation 2=Opening 3=Closing 4=Gradient 5=TopHat 6=BlackHat
     int operation_   = 4;  // デフォルト: Gradient（変化が視覚的にわかりやすい）
-    int kernel_size_  = 5;  // 構造要素サイズ（奇数に丸める）
+    // 構造要素の幅と高さ (px)。奇数に丸める
+    int kernel_width_px_  = 5;
+    int kernel_height_px_ = 5;
     int iterations_  = 1;
     // 0=RECT 1=CROSS 2=ELLIPSE
     int kernel_shape_ = 2;

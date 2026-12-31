@@ -42,7 +42,8 @@ private fun ParameterSliderRow(
     value: Float,
     onValueChange: (Float) -> Unit
 ) {
-    val displayValue = if (def.isInteger) value.roundToInt().toString() else "%.4f".format(value)
+    // %.4g は、有効数字4桁で書く。0.00001 のような小さい値も、0.0000 にならずに読める
+    val displayValue = if (def.isInteger) value.roundToInt().toString() else "%.4g".format(value)
 
     // 1目盛りの大きさ。0 なら、スライダーは連続に動く
     val sliderStepSize: Float = when {

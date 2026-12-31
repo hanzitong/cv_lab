@@ -138,6 +138,29 @@ TEST_F(ProcessorRegistryTest, SelectPlugin_SwitchBackToOpticalFlow_ForgetsOldFra
     EXPECT_TRUE(run_frame(reg, TestImage::checkerboard(W, H)).arrow_starts.empty());
 }
 
+TEST_F(ProcessorRegistryTest, EveryParameterAtMinAndMax_DoesNotThrow) {
+    // 1本のスライダーを端に動かし、ほかのスライダーは既定の値のままにする。
+    // OpticalFlow は前のフレームが要るので、各組み合わせで2フレームずつ渡す
+    for (int frame_width_px : {320, 640}) {
+        const int frame_height_px = frame_width_px * 3 / 4;
+        const cv::Mat test_frame = TestImage::checkerboard(frame_width_px, frame_height_px);
+        for (const auto& plugin_name : reg.list_plugins()) {
+            for (const auto& d : reg.get_param_defs(plugin_name)) {
+                for (float extreme_value : {d.min, d.max}) {
+                    ProcessorRegistry fresh_registry;
+                    fresh_registry.select_plugin(plugin_name);
+                    fresh_registry.set_parameter(d.key, extreme_value);
+                    EXPECT_NO_THROW({
+                        run_frame(fresh_registry, test_frame);
+                        run_frame(fresh_registry, test_frame);
+                    }) << plugin_name << "/" << d.key << "=" << extreme_value
+                       << " at " << frame_width_px << "x" << frame_height_px;
+                }
+            }
+        }
+    }
+}
+
 TEST_F(ProcessorRegistryTest, SelectPlugin_Unknown_DoesNotCrashOrChange) {
     reg.select_plugin("ORB");
     auto before = run_frame(reg, TestImage::checkerboard(W, H)).keypoints.size();
