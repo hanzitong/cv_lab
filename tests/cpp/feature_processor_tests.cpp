@@ -288,6 +288,11 @@ TEST_F(ProcessorRegistryTest, ThreadSafety_ConcurrentSetAndProcess) {
         while (!stop.load()) {
             try { run_frame(reg, img); }
             catch (...) { crashes++; }
+            // フレームの間に休む。std::mutex は待っている順にロックを渡さないので、休まずに
+            // process_frame を呼び続けると、このスレッドがロックを取り直し続け、set_parameter を
+            // 呼ぶ側のスレッドがロックを取れずに、テストが終わらない（issue #17）。
+            // 実際のアプリでも、カメラのフレームは間を空けて届く。
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     });
 
