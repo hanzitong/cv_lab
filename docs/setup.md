@@ -11,8 +11,16 @@ Android Studio を起動後、SDK Manager から以下をインストール:
 
 ```
 SDK Tools タブ:
-  ☑ NDK (Side by side)  — バージョン 26.x 以上
+  ☑ NDK (Side by side)  — バージョン 30.0.16248370（app/build.gradle.kts の ndkVersion と同じ版）
   ☑ CMake               — バージョン 3.22.1 以上
+```
+
+NDK は、`app/build.gradle.kts` の `ndkVersion` に書いた版を入れる。NDK 28 以降は、`.so` を既定で 16 KB のページに揃えてリンクする。NDK 27 以前でビルドすると、`.so` が 4 KB に揃う。そのため、デバッグ版のアプリを起動すると、Android が 16 KB の互換性の警告を出す（Pixel 7a の Android 17 で確かめた。issue #6）。
+
+ターミナルから入れるときは、次のコマンドを使う。
+
+```bash
+~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager --install "ndk;30.0.16248370" "cmake;3.22.1"
 ```
 
 ---
