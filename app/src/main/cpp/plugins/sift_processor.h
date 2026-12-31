@@ -19,5 +19,7 @@ private:
     double contrast_thresh_ = 0.04;
     double edge_thresh_     = 10.0;
     double sigma_          = 1.6;
+    // true のとき、最初のオクターブの前に画像を2倍に拡大する補間を、より正確な方法にする
+    bool   precise_upscale_is_enabled_ = false;
     cv::Ptr<cv::SIFT> detector_;
 };

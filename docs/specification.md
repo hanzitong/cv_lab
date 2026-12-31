@@ -29,6 +29,12 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 
 ## 3. プラグインとパラメーター
 
+各プラグインは、呼び出す OpenCV の関数の引数のうち、表示する結果を変えるものを、すべてスライダーに出す（issue #23）。次の引数は、結果を変えないか、画像の端だけを変えるので、スライダーに出さない。
+
+- 記述子だけに使う引数（ORB の `WTA_K`、AKAZE の `descriptor_type`・`descriptor_size`・`descriptor_channels`）。cv_lab は記述子を作らない。
+- 画像の端の扱い（`borderType`、`borderValue`）と、構造要素の基準点（`anchor`）。
+- 入出力の配列、マスク、`calcOpticalFlowPyrLK` の `flags`。
+
 スライダーの範囲は、Pixel 7a の解析のフレーム（640×480 を目標にし、端末を縦に持つと 480×640 に回転する）で、結果の変化が見て分かる値に絞っている（issue #11）。
 
 ### SIFT
@@ -40,6 +46,7 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | contrastThreshold | 0.01 – 0.10 | 0.04 |
 | edgeThreshold | 2 – 30 | 10 |
 | sigma | 0.5 – 3.0 | 1.6 |
+| enablePreciseUpscale | 0=false, 1=true | 0 |
 
 ### ORB
 
@@ -50,6 +57,9 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | nLevels | 1 – 12 | 8 |
 | edgeThreshold | 1 – 63 | 31 |
 | fastThreshold | 1 – 60 | 20 |
+| firstLevel | 0 – 2（作れる段の数より小さくする） | 0 |
+| scoreType | 0=HARRIS_SCORE, 1=FAST_SCORE | 0 |
+| patchSize | 7 – 63 | 31 |
 
 ピラミッド最上段が 1px 未満になる組み合わせ（例: scaleFactor 2.0 と nLevels 12）では、段数を画像サイズに収まる数に自動で制限する。
 
@@ -60,6 +70,8 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | threshold | 0.0001 – 0.003 | 0.001 |
 | nOctaves | 1 – 5 | 4 |
 | nOctaveLayers | 1 – 6 | 4 |
+| diffusivity | 0=PM_G1, 1=PM_G2, 2=WEICKERT, 3=CHARBONNIER | 1 |
+| maxPoints | 0 – 2000（0 は上限なし） | 0 |
 
 ### Canny
 
@@ -68,10 +80,11 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | threshold1 | 0 – 300 | 50 |
 | threshold2 | 0 – 300 | 150 |
 | apertureSize | 3, 5, 7（スライダーは 2 刻み） | 3 |
+| L2gradient | 0=L1, 1=L2 | 0 |
 
 ### HoughLines
 
-前処理として GaussianBlur（5×5）と Canny（50, 150）を適用する。
+前処理として GaussianBlur と Canny を適用する。前処理のパラメーターは、HoughLinesP のパラメーターの下に並ぶ。
 
 | パラメーター | 範囲 | デフォルト |
 |-------------|------|---------|
@@ -79,10 +92,17 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | threshold | 10 – 200 | 80 |
 | minLineLength | 10 – 300 | 50 |
 | maxLineGap | 0 – 50 | 10 |
+| theta（度） | 0.1 – 5 | 1 |
+| blurKernelSize | 1 – 15 の奇数 | 5 |
+| blurSigma | 0 – 5（0 はカーネルの大きさから決める） | 0 |
+| cannyThreshold1 | 0 – 300 | 50 |
+| cannyThreshold2 | 0 – 300 | 150 |
+| cannyApertureSize | 3, 5, 7 | 3 |
+| cannyL2gradient | 0=L1, 1=L2 | 0 |
 
 ### HoughCircles
 
-前処理として GaussianBlur（9×9）を適用する。検出した円は実寸で描画する。
+前処理として GaussianBlur を適用する。前処理のパラメーターは、HoughCircles のパラメーターの下に並ぶ。検出した円は実寸で描画する。
 
 | パラメーター | 範囲 | デフォルト |
 |-------------|------|---------|
@@ -92,8 +112,11 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | param2 | 10 – 100 | 30 |
 | minRadius | 0 – 150 | 10 |
 | maxRadius | 10 – 240 | 200 |
+| method | 0=HOUGH_GRADIENT, 1=HOUGH_GRADIENT_ALT | 0 |
+| blurKernelSize | 1 – 15 の奇数 | 9 |
+| blurSigma | 0 – 5 | 2 |
 
-minRadius が maxRadius より大きいときは、maxRadius を minRadius に合わせて検出する。
+minRadius が maxRadius より大きいときは、maxRadius を minRadius に合わせて検出する。method が HOUGH_GRADIENT_ALT のときは、param2 を 100 で割った値（0.1 – 1.0 の円らしさ）を OpenCV に渡す。
 
 ### OpticalFlow
 
@@ -103,12 +126,21 @@ Lucas-Kanade 法のオプティカルフロー（DD-21）。前のフレーム�
 
 | パラメーター | 範囲 | デフォルト |
 |-------------|------|---------|
-| maxCorners | 20 – 500 | 150 |
-| qualityLevel | 0.001 – 0.1 | 0.01 |
-| minDistance | 1 – 50 | 10 |
 | winSize | 5 – 41 | 21 |
 | maxLevel | 0 – 5 | 3 |
 | arrowScale | 1 – 20 | 5 |
+| maxIterations | 1 – 50 | 30 |
+| epsilon | 0.001 – 0.1 | 0.01 |
+| minEigThreshold | 0.00001 – 0.001 | 0.0001 |
+| maxCorners | 20 – 500 | 150 |
+| qualityLevel | 0.001 – 0.1 | 0.01 |
+| minDistance | 1 – 50 | 10 |
+| blockSize | 2 – 15 | 3 |
+| gradientSize | 1 – 7 の奇数 | 3 |
+| useHarrisDetector | 0=Shi-Tomasi, 1=Harris | 0 |
+| harrisK | 0.01 – 0.2 | 0.04 |
+
+maxCorners から下は、前処理（goodFeaturesToTrack）のパラメーターである。
 
 ### Morphology
 
@@ -116,7 +148,8 @@ Lucas-Kanade 法のオプティカルフロー（DD-21）。前のフレーム�
 |-------------|------|---------|
 | operation | 0=Erosion, 1=Dilation, 2=Opening, 3=Closing, 4=Gradient, 5=TopHat, 6=BlackHat | 4 |
 | kernelShape | 0=RECT, 1=CROSS, 2=ELLIPSE | 2 |
-| kernelSize | 1 – 21 の奇数（スライダーは 2 刻み） | 5 |
+| kernelWidth | 1 – 21 の奇数（スライダーは 2 刻み） | 5 |
+| kernelHeight | 1 – 21 の奇数（スライダーは 2 刻み） | 5 |
 | iterations | 1 – 5 | 1 |
 
 ---

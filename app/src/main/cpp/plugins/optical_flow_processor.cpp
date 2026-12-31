@@ -4,12 +4,21 @@
 
 std::vector<ParamDef> OpticalFlowProcessor::param_defs() const {
     return {
-        {"maxCorners",   "Max Points",        20.f,    500.f, 150.f,  true},
-        {"qualityLevel", "Corner Quality",    0.001f,  0.1f,  0.01f,  false},
-        {"minDistance",  "Min Distance (px)", 1.f,     50.f,  10.f,   true},
         {"winSize",      "Window Size (px)",  5.f,     41.f,  21.f,   true},
         {"maxLevel",     "Pyramid Levels",    0.f,     5.f,   3.f,    true},
         {"arrowScale",   "Arrow Scale",       1.f,     20.f,  5.f,    true},
+        {"maxIterations",   "Max Iterations",     1.f,      50.f,   30.f,    true},
+        {"epsilon",         "Epsilon (px)",       0.001f,   0.1f,   0.01f,   false},
+        {"minEigThreshold", "Min Eigen Threshold", 0.00001f, 0.001f, 0.0001f, false},
+        // ここから下は、前段の処理（goodFeaturesToTrack）のパラメーター
+        {"maxCorners",   "Max Points",        20.f,    500.f, 150.f,  true},
+        {"qualityLevel", "Corner Quality",    0.001f,  0.1f,  0.01f,  false},
+        {"minDistance",  "Min Distance (px)", 1.f,     50.f,  10.f,   true},
+        {"blockSize",         "Corner Block Size (px)",    2.f,    15.f,  3.f,    true},
+        {"gradientSize",      "Corner Gradient Size (px)", 1.f,    7.f,   3.f,    true,  2.f},
+        // 0=Shi-Tomasi 1=Harris
+        {"useHarrisDetector", "Use Harris",                0.f,    1.f,   0.f,    true},
+        {"harrisK",           "Harris k",                  0.01f,  0.2f,  0.04f,  false},
     };
 }
 
@@ -20,6 +29,13 @@ void OpticalFlowProcessor::set_parameter(const std::string& key, float value) {
     else if (key == "winSize")      tracking_window_size_px_ = static_cast<int>(value);
     else if (key == "maxLevel")     max_pyramid_level_       = static_cast<int>(value);
     else if (key == "arrowScale")   arrow_length_scale_      = static_cast<int>(value);
+    else if (key == "maxIterations")     max_tracking_iterations_ = static_cast<int>(value);
+    else if (key == "epsilon")           tracking_epsilon_px_     = value;
+    else if (key == "minEigThreshold")   min_eigen_threshold_     = value;
+    else if (key == "blockSize")         corner_block_size_px_    = static_cast<int>(value);
+    else if (key == "gradientSize")      corner_gradient_size_px_ = static_cast<int>(value) | 1;  // 奇数に丸める
+    else if (key == "useHarrisDetector") harris_detector_is_used_ = value >= 0.5f;
+    else if (key == "harrisK")           harris_k_                = value;
 }
 
 void OpticalFlowProcessor::reset_frame_history() {
@@ -40,7 +56,9 @@ IProcessor::Output OpticalFlowProcessor::process(const cv::Mat& gray) {
         std::vector<cv::Point2f> corners_in_previous_frame;
         cv::goodFeaturesToTrack(previous_gray_frame_, corners_in_previous_frame,
                                 max_tracked_corners_, corner_quality_level_,
-                                min_corner_distance_px_);
+                                min_corner_distance_px_, cv::noArray(),
+                                corner_block_size_px_, corner_gradient_size_px_,
+                                harris_detector_is_used_, harris_k_);
 
         if (!corners_in_previous_frame.empty()) {
             std::vector<cv::Point2f> tracked_corners_in_current_frame;
@@ -51,7 +69,12 @@ IProcessor::Output OpticalFlowProcessor::process(const cv::Mat& gray) {
                 corners_in_previous_frame, tracked_corners_in_current_frame,
                 corner_was_tracked, tracking_errors,
                 cv::Size(tracking_window_size_px_, tracking_window_size_px_),
-                max_pyramid_level_);
+                max_pyramid_level_,
+                cv::TermCriteria(cv::TermCriteria::COUNT | cv::TermCriteria::EPS,
+                                 max_tracking_iterations_, tracking_epsilon_px_),
+                // flags は 0 にする。OPTFLOW_USE_INITIAL_FLOW は、追跡先の初期値を渡すときだけ使い、
+                // OPTFLOW_LK_GET_MIN_EIGENVALS は tracking_errors の意味を変えるだけで、矢印は変わらない
+                0, min_eigen_threshold_);
 
             out.arrow_starts.reserve(corners_in_previous_frame.size());
             out.arrow_ends.reserve(corners_in_previous_frame.size());

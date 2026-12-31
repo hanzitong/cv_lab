@@ -309,7 +309,8 @@ TEST_F(MorphologyProcessorTest, ParamDefs_HasRequiredKeys) {
             [&](const ParamDef& d){ return d.key == k; });
     };
     EXPECT_TRUE(has("operation"));
-    EXPECT_TRUE(has("kernelSize"));
+    EXPECT_TRUE(has("kernelWidth"));
+    EXPECT_TRUE(has("kernelHeight"));
     EXPECT_TRUE(has("iterations"));
     EXPECT_TRUE(has("kernelShape"));
 }
@@ -342,7 +343,8 @@ TEST_F(MorphologyProcessorTest, Process_KeypointsAreEmpty) {
 
 TEST_F(MorphologyProcessorTest, Erosion_ShrinksBrightRegions) {
     proc.set_parameter("operation", 0.f);   // Erosion
-    proc.set_parameter("kernelSize", 5.f);
+    proc.set_parameter("kernelWidth", 5.f);
+    proc.set_parameter("kernelHeight", 5.f);
     auto out = proc.process(TestImage::checkerboard(W, H));
     // 収縮後は明部ピクセルが減る → 平均輝度が元より低い or 等しい
     double mean_before = cv::mean(TestImage::checkerboard(W, H))[0];
@@ -352,7 +354,8 @@ TEST_F(MorphologyProcessorTest, Erosion_ShrinksBrightRegions) {
 
 TEST_F(MorphologyProcessorTest, Dilation_ExpandsBrightRegions) {
     proc.set_parameter("operation", 1.f);   // Dilation
-    proc.set_parameter("kernelSize", 5.f);
+    proc.set_parameter("kernelWidth", 5.f);
+    proc.set_parameter("kernelHeight", 5.f);
     auto out = proc.process(TestImage::checkerboard(W, H));
     double mean_before = cv::mean(TestImage::checkerboard(W, H))[0];
     double mean_after  = cv::mean(out.overlay_image)[0];
@@ -392,7 +395,8 @@ TEST_F(MorphologyProcessorTest, AllKernelShapes_DoNotCrash) {
 }
 
 TEST_F(MorphologyProcessorTest, LargerKernelSize_DoesNotCrash) {
-    proc.set_parameter("kernelSize", 21.f);
+    proc.set_parameter("kernelWidth", 21.f);
+    proc.set_parameter("kernelHeight", 21.f);
     EXPECT_NO_THROW(proc.process(TestImage::checkerboard(W, H)));
 }
 
@@ -701,5 +705,42 @@ TEST(OddOnlyParameterTest, CannyApertureSize_SliderStepIsTwo) {
 }
 
 TEST(OddOnlyParameterTest, MorphologyKernelSize_SliderStepIsTwo) {
-    EXPECT_FLOAT_EQ(2.f, slider_step_of(MorphologyProcessor().param_defs(), "kernelSize"));
+    EXPECT_FLOAT_EQ(2.f, slider_step_of(MorphologyProcessor().param_defs(), "kernelWidth"));
+    EXPECT_FLOAT_EQ(2.f, slider_step_of(MorphologyProcessor().param_defs(), "kernelHeight"));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// OpenCV の引数をスライダーに出したもの（issue #23）
+// ─────────────────────────────────────────────────────────────────────────────
+
+TEST(AllOpenCvParametersTest, HoughLines_CannyThresholdsChangeDetectedLines) {
+    HoughLinesProcessor low_threshold_proc, high_threshold_proc;
+    high_threshold_proc.set_parameter("cannyThreshold1", 290.f);
+    high_threshold_proc.set_parameter("cannyThreshold2", 300.f);
+    const cv::Mat striped_image = TestImage::striped(320, 240);
+    const size_t lines_with_low_threshold  = low_threshold_proc.process(striped_image).arrow_starts.size();
+    const size_t lines_with_high_threshold = high_threshold_proc.process(striped_image).arrow_starts.size();
+    EXPECT_GE(lines_with_low_threshold, lines_with_high_threshold);
+}
+
+TEST(AllOpenCvParametersTest, HoughCircles_AltMethod_DetectsCircle) {
+    HoughCirclesProcessor proc;
+    proc.set_parameter("method", 1.f);
+    proc.set_parameter("param2", 80.f);  // ALT には 0.8 として渡る
+    proc.set_parameter("minRadius", 40.f);
+    proc.set_parameter("maxRadius", 80.f);
+    EXPECT_GT(proc.process(TestImage::circled(320, 240)).keypoints.size(), 0u);
+}
+
+TEST(AllOpenCvParametersTest, Morphology_WideKernel_DiffersFromTallKernel) {
+    MorphologyProcessor wide_kernel_proc, tall_kernel_proc;
+    for (auto* proc : {&wide_kernel_proc, &tall_kernel_proc}) proc->set_parameter("operation", 0.f);
+    wide_kernel_proc.set_parameter("kernelWidth", 21.f);
+    wide_kernel_proc.set_parameter("kernelHeight", 1.f);
+    tall_kernel_proc.set_parameter("kernelWidth", 1.f);
+    tall_kernel_proc.set_parameter("kernelHeight", 21.f);
+    const cv::Mat striped_image = TestImage::striped(320, 240);
+    const cv::Mat wide_result = wide_kernel_proc.process(striped_image).overlay_image;
+    const cv::Mat tall_result = tall_kernel_proc.process(striped_image).overlay_image;
+    EXPECT_GT(cv::norm(wide_result, tall_result, cv::NORM_L1), 0.0);
 }

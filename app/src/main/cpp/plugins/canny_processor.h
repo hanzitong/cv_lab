@@ -14,4 +14,6 @@ private:
     float threshold1_   = 50.0f;
     float threshold2_   = 150.0f;
     int   aperture_size_ = 3;
+    // true のとき、勾配の大きさを L2 ノルムで求める（false は L1 ノルム）
+    bool  l2_gradient_is_used_ = false;
 };
