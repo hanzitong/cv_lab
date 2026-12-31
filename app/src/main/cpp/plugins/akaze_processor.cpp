@@ -10,9 +10,9 @@ void AKAZEProcessor::rebuild() {
 
 std::vector<ParamDef> AKAZEProcessor::paramDefs() const {
     return {
-        {"threshold",     "Threshold",     0.0001f, 0.01f, 0.001f, false},
-        {"nOctaves",      "Octaves",       1.f,     8.f,   4.f,    true},
-        {"nOctaveLayers", "Octave Layers", 1.f,     8.f,   4.f,    true},
+        {"threshold",     "Threshold",     0.0001f, 0.003f, 0.001f, false},
+        {"nOctaves",      "Octaves",       1.f,     5.f,   4.f,    true},
+        {"nOctaveLayers", "Octave Layers", 1.f,     6.f,   4.f,    true},
     };
 }
 

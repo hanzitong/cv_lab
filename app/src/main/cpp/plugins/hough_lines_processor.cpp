@@ -6,7 +6,7 @@ std::vector<ParamDef> HoughLinesProcessor::paramDefs() const {
         {"rho",           "Rho (px)",        1.f,  5.f,   1.f,  false},
         {"threshold",     "Vote Threshold",  10.f, 200.f, 80.f, true},
         {"minLineLength", "Min Length (px)", 10.f, 300.f, 50.f, true},
-        {"maxLineGap",    "Max Gap (px)",    0.f,  100.f, 10.f, true},
+        {"maxLineGap",    "Max Gap (px)",    0.f,  50.f,  10.f, true},
     };
 }
 

@@ -44,9 +44,16 @@ private fun ParameterSliderRow(
 ) {
     val displayValue = if (def.isInteger) value.roundToInt().toString() else "%.4f".format(value)
 
-    val steps: Int = if (def.isInteger) {
-        val range = (def.max - def.min).toInt()
-        if (range in 1..200) range - 1 else 0
+    // 1目盛りの大きさ。0 なら、スライダーは連続に動く
+    val sliderStepSize: Float = when {
+        def.sliderStep > 0f -> def.sliderStep
+        def.isInteger       -> 1f
+        else                -> 0f
+    }
+    // Slider の steps は、両端を除いた目盛りの数である（3〜7 を 2 刻みなら、5 の1つ）
+    val steps: Int = if (sliderStepSize > 0f) {
+        val stepCountBetweenEnds = ((def.max - def.min) / sliderStepSize).roundToInt()
+        if (stepCountBetweenEnds in 1..200) stepCountBetweenEnds - 1 else 0
     } else {
         0
     }
@@ -72,7 +79,11 @@ private fun ParameterSliderRow(
             value         = value,
             onValueChange = { raw ->
                 // Slider は 30.999998 のような値を返すことがあるため、切り捨てではなく四捨五入する
-                val snapped = if (def.isInteger) raw.roundToInt().toFloat() else raw
+                val snapped = if (sliderStepSize > 0f) {
+                    def.min + ((raw - def.min) / sliderStepSize).roundToInt() * sliderStepSize
+                } else {
+                    raw
+                }
                 onValueChange(snapped)
             },
             valueRange = def.min..def.max,

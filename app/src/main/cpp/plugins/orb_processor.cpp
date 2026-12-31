@@ -12,11 +12,11 @@ void ORBProcessor::rebuild() {
 
 std::vector<ParamDef> ORBProcessor::paramDefs() const {
     return {
-        {"nFeatures",     "Max Features",   100.f,  5000.f, 500.f,  true},
+        {"nFeatures",     "Max Features",   50.f,   2000.f, 500.f,  true},
         {"scaleFactor",   "Scale Factor",   1.1f,   2.0f,   1.2f,   false},
-        {"nLevels",       "Levels",         1.f,    16.f,   8.f,    true},
+        {"nLevels",       "Levels",         1.f,    12.f,   8.f,    true},
         {"edgeThreshold", "Edge Threshold", 1.f,    63.f,   31.f,   true},
-        {"fastThreshold", "FAST Threshold", 1.f,    40.f,   20.f,   true},
+        {"fastThreshold", "FAST Threshold", 1.f,    60.f,   20.f,   true},
     };
 }
 

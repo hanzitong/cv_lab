@@ -29,7 +29,8 @@ class MainViewModel(
                     min        = p[2].toFloat(),
                     max        = p[3].toFloat(),
                     default    = p[4].toFloat(),
-                    isInteger  = p[5] == "1"
+                    isInteger  = p[5] == "1",
+                    sliderStep = p.getOrNull(6)?.toFloatOrNull() ?: 0f
                 )
             }
             PluginInfo(name, defs)

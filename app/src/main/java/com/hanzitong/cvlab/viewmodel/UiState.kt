@@ -6,7 +6,9 @@ data class ParameterDef(
     val min: Float,
     val max: Float,
     val default: Float,
-    val isInteger: Boolean = true
+    val isInteger: Boolean = true,
+    // スライダーの1目盛りの大きさ。0 のときは、isInteger なら 1、そうでなければ連続にする
+    val sliderStep: Float = 0f
 )
 
 data class PluginInfo(

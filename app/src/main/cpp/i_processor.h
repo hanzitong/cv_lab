@@ -17,6 +17,9 @@ struct ParamDef {
     float       max;
     float       defaultValue;
     bool        isInt;
+    // スライダーの1目盛りの大きさ。0 のときは、isInt なら 1、そうでなければ連続にする。
+    // 奇数だけを取るパラメーター（カーネルの大きさなど）では 2 にする
+    float       slider_step = 0.0f;
 };
 
 class IProcessor {

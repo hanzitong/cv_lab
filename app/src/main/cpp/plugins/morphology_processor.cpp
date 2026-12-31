@@ -6,7 +6,7 @@ std::vector<ParamDef> MorphologyProcessor::paramDefs() const {
         {"operation",   "Operation",    0.f,  6.f,  4.f,  true},
         // 0=RECT 1=CROSS 2=ELLIPSE
         {"kernelShape", "Kernel Shape", 0.f,  2.f,  2.f,  true},
-        {"kernelSize",  "Kernel Size",  1.f,  21.f, 5.f,  true},
+        {"kernelSize",  "Kernel Size",  1.f,  21.f, 5.f,  true,  2.f},
         {"iterations",  "Iterations",   1.f,  5.f,  1.f,  true},
     };
 }
