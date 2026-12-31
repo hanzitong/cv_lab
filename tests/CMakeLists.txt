@@ -17,7 +17,7 @@ FetchContent_Declare(
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
-find_package(OpenCV REQUIRED core imgproc features2d)
+find_package(OpenCV REQUIRED core imgproc features2d video)
 
 enable_testing()
 
@@ -34,6 +34,7 @@ add_executable(cv_lab_tests
     ${SRC_DIR}/plugins/hough_circles_processor.cpp
     ${SRC_DIR}/plugins/hough_lines_processor.cpp
     ${SRC_DIR}/plugins/morphology_processor.cpp
+    ${SRC_DIR}/plugins/optical_flow_processor.cpp
 )
 
 target_include_directories(cv_lab_tests PRIVATE

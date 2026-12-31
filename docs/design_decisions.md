@@ -135,7 +135,7 @@
 - `find_package(OpenCV)` 方式は `OpenCVConfig.cmake` が `.so` のリンクと include パスを自動設定するため、CMakeLists.txt が簡潔になる。
 - OpenCV Android SDKのバージョンを `local.properties` で管理することで、SDKをgit管理対象外（`.gitignore`）にしつつ複数バージョンの切り替えが容易になる。
 
-**必要なモジュール**: `core`, `imgproc`, `features2d` のみ。（`xfeatures2d` は不要 — SURFは採用しない）
+**必要なモジュール**: `core`, `imgproc`, `features2d`, `video` のみ。（`xfeatures2d` は不要 — SURFは採用しない。`video` は OpticalFlow のために足した。DD-21）
 
 **SURF を採用しない理由**:
 - OpenCV 4.x では、SURF は本体ではなく、`opencv_contrib` リポジトリの `xfeatures2d` モジュールにある。公式の Android SDK には `opencv_contrib` のモジュールが入っていないので、公式の SDK だけでは SURF を使えない。
@@ -246,7 +246,7 @@ screenY = keypointY * scale + offsetY
 |----|-----|--------|
 | 0  | KEYPOINTS     | SIFT, ORB, AKAZE, HoughCircles |
 | 1  | OVERLAY_IMAGE | Canny, Morphology |
-| 2  | POINT_VECTORS | HoughLines, オプティカルフロー（将来） |
+| 2  | POINT_VECTORS | HoughLines, OpticalFlow |
 
 **新しいプラグインを追加する手順**:
 1. `app/src/main/cpp/plugins/` に `my_plugin.h` / `my_plugin.cpp` を作成し `IProcessor` を実装する。
@@ -327,6 +327,28 @@ screenY = keypointY * scale + offsetY
 1. AKAZE のプラグインを外すか、`opencv_contrib` を含めた SDK を用意する。
 2. `app/src/main/cpp/CMakeLists.txt` と `tests/CMakeLists.txt` の `find_package` の `features2d` を `features` に変える。
 3. ほかの API（`imgproc` の関数など）の変更を確かめる。この確認は、まだしていない。
+
+---
+
+## DD-21: オプティカルフローは、前のフレームを覚えるプラグインとして実装する
+
+**前提**: DD-03 の `IProcessor::process` は、1枚のフレームを受け取って結果を返す。オプティカルフローは、連続する2枚のフレームの間で、点がどちらへどれだけ動いたかを求める処理なので、前のフレームが要る。OpenCV の Lucas-Kanade 法の関数 `cv::calcOpticalFlowPyrLK` は、`video` モジュールにある（issue #10）。
+
+**判断**:
+- `OpticalFlowProcessor` が、前のフレームのコピーをメンバー変数に持つ。`process` は、前のフレームでコーナーを検出し、いまのフレームへ追跡して、矢印（POINT_VECTORS）を返す。
+- `IProcessor` に、何もしない既定の実装を持つ仮想関数 `reset_frame_history()` を足す。`ProcessorRegistry::selectPlugin` は、別のプラグインから切り替えたときに、切り替え先のプラグインの `reset_frame_history()` を呼ぶ。
+- コーナーは、毎フレーム、前のフレームで検出し直す。前のフレームで追跡した点を、次のフレームで使い回さない。
+- 使う OpenCV のモジュールに、`video` を足す（DD-09）。
+
+**根拠**:
+- `process` と `selectPlugin` は、どちらも `ProcessorRegistry` の `mutex_` を取ってから呼ばれる（DD-06）。そのため、`OpticalFlowProcessor` は、前のフレームのコピーを守るためのロックを、自分で持たなくてよい。
+- `reset_frame_history()` がないと、OpticalFlow から別のプラグインに切り替え、しばらくして OpticalFlow に戻ったとき、`OpticalFlowProcessor` は、切り替える前の古いフレームといまのフレームを比べる。そのため、戻った直後の1フレームに、実際の動きと関係のない矢印が出る。
+- コーナーを毎フレーム検出し直すと、点が画面の外に出て減ることも、追跡のずれが積み重なることもない。検出の時間は毎フレームかかるが、1フレームの間の動きを見る目的には、これで足りる。
+- `processFrame` が渡す `gray` は、回転しないときは JNI の配列を指すだけで、`processFrame` が終わると解放される。そのため、`OpticalFlowProcessor` は、`gray` の中身をコピーして持つ。
+
+**却下した代替案**:
+- *`process` に前のフレームも渡すように、`IProcessor` を変える*: 前のフレームを使わない7つのプラグインも、引数を変える必要がある。
+- *Farneback 法（`cv::calcOpticalFlowFarneback`）で、すべての画素の動きを求める*: 640×480 の毎フレームでは計算が重く、結果も矢印より画像で表すのに向く。まず、矢印で表せる Lucas-Kanade 法を入れる。
 
 ---
 

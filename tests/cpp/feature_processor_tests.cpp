@@ -123,6 +123,21 @@ TEST_F(ProcessorRegistryTest, SelectPlugin_Canny_OverlayNotEmpty) {
     EXPECT_EQ(H, out.overlayImage.rows);
 }
 
+TEST_F(ProcessorRegistryTest, SelectPlugin_OpticalFlow_ReturnsPOINT_VECTORS) {
+    reg.selectPlugin("OpticalFlow");
+    auto out = runFrame(reg, TestImage::checkerboard(W, H));
+    EXPECT_EQ(OutputType::POINT_VECTORS, out.outputType);
+}
+
+TEST_F(ProcessorRegistryTest, SelectPlugin_SwitchBackToOpticalFlow_ForgetsOldFrame) {
+    reg.selectPlugin("OpticalFlow");
+    runFrame(reg, TestImage::checkerboard(W, H));
+    reg.selectPlugin("ORB");
+    reg.selectPlugin("OpticalFlow");
+    // 切り替える前のフレームを覚えていれば、ここで矢印が出てしまう
+    EXPECT_TRUE(runFrame(reg, TestImage::checkerboard(W, H)).arrowStarts.empty());
+}
+
 TEST_F(ProcessorRegistryTest, SelectPlugin_Unknown_DoesNotCrashOrChange) {
     reg.selectPlugin("ORB");
     auto before = runFrame(reg, TestImage::checkerboard(W, H)).keypoints.size();
