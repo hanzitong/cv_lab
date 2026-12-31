@@ -18,6 +18,8 @@ val opencvSdkPath: String = localProps.getProperty("opencv.sdk.path", "")
 android {
     namespace   = "com.hanzitong.cvlab"
     compileSdk  = 35
+    // NDK 28 以降は、.so を既定で 16 KB のページに揃えてリンクする（issue #6）
+    ndkVersion  = "30.0.16248370"
 
     defaultConfig {
         applicationId    = "com.hanzitong.cvlab"
