@@ -380,7 +380,9 @@ class ProcessorJniTest {
     @Test
     fun processFrame_smallImage_doesNotCrash() {
         ProcessorJni.selectPlugin("ORB")
-        val tiny = ByteArray(64 * 48) { 128 }
+        // 128 は Int のリテラルで、Byte の範囲（-128〜127）にも収まらないので、toByte() で変換する。
+        // Kotlin の値は -128 になるが、ビットは 0x80 なので、C++ はこの画素を uint8_t の 128 として読む。
+        val tiny = ByteArray(64 * 48) { 128.toByte() }
         val out = ProcessorJni.processFrame(tiny, 64, 48, 0)
         assertNotNull(out)
     }
