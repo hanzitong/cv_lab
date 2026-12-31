@@ -7,12 +7,12 @@
 namespace TestImage {
 
 // チェッカーボード（squareSizeのマス）— コーナーが豊富で検出器が確実に反応
-inline cv::Mat checkerboard(int w = 320, int h = 240, int squareSize = 32) {
+inline cv::Mat checkerboard(int w = 320, int h = 240, int square_size = 32) {
     cv::Mat img(h, w, CV_8UC1);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x)
             img.at<uint8_t>(y, x) =
-                ((x / squareSize + y / squareSize) % 2 == 0) ? 0u : 255u;
+                ((x / square_size + y / square_size) % 2 == 0) ? 0u : 255u;
     return img;
 }
 
@@ -47,10 +47,10 @@ inline cv::Mat dots(int w = 320, int h = 240, int spacing = 40) {
 }
 
 // 平行水平線 — HoughLinesP がほぼ必ず検出できる
-inline cv::Mat striped(int w = 320, int h = 240, int stripeHeight = 20) {
+inline cv::Mat striped(int w = 320, int h = 240, int stripe_height = 20) {
     cv::Mat img = uniform(w, h, 0);
-    for (int y = 0; y < h; y += stripeHeight * 2)
-        img.rowRange(y, std::min(y + stripeHeight, h)).setTo(255);
+    for (int y = 0; y < h; y += stripe_height * 2)
+        img.rowRange(y, std::min(y + stripe_height, h)).setTo(255);
     return img;
 }
 

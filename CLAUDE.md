@@ -66,10 +66,16 @@ Compose UI
 ### 新しいプラグインの追加手順（Kotlin 変更不要）
 
 1. `app/src/main/cpp/plugins/my_plugin.h/.cpp` を作成し `IProcessor` を実装する
-2. `processor_registry.cpp` の `ProcessorRegistry()` コンストラクタで `registerPlugin(std::make_unique<MyPlugin>())` を呼ぶ
-   - `registerPlugin` を呼ぶ順が、UI のタブの並び順になる。同じ種類のプラグイン（特徴量の検出など）は隣に並べる
+2. `processor_registry.cpp` の `ProcessorRegistry()` コンストラクタで `register_plugin(std::make_unique<MyPlugin>())` を呼ぶ
+   - `register_plugin` を呼ぶ順が、UI のタブの並び順になる。同じ種類のプラグイン（特徴量の検出など）は隣に並べる
 3. `app/src/main/cpp/CMakeLists.txt` と `tests/CMakeLists.txt` にソースファイルを追加する
 4. 以上。Kotlin 側は何も変更しなくてよい。
+
+---
+
+## C++ の名前の書き方
+
+C++ の関数名と変数名（メンバー変数、引数、ローカル変数を含む）は snake_case で書き、クラス、構造体、enum の名前は CamelCase で書く（issue #12）。JNI の関数名と、パラメーターのキーの文字列（`"nFeatures"` など）は、Kotlin 側の名前と合わせるので、このままにする。
 
 ---
 
@@ -84,8 +90,8 @@ C++ の `OutputType` enum と Kotlin の `ProcessOutput.outputType` は同じ in
 `KEYPOINTS=0`, `OVERLAY_IMAGE=1`, `POINT_VECTORS=2`
 
 ### std::mutex の削除禁止
-`processFrame` は CameraX バックグラウンドスレッド、`setParameter/selectPlugin` はメインスレッドから呼ばれる。`mutex_` なしでは競合が発生する。
-`jni_bridge.cpp` の `gLifetimeMutex` は、処理中のフレームがある間に `destroy` が解放するのを防ぐ。JNI 関数を追加するときは先頭で共有ロックを取ること（DD-18）。
+`ProcessorRegistry::process_frame` は CameraX バックグラウンドスレッド、`set_parameter` / `select_plugin` はメインスレッドから呼ばれる。`mutex_` なしでは競合が発生する。
+`jni_bridge.cpp` の `g_lifetime_mutex` は、処理中のフレームがある間に `destroy` が解放するのを防ぐ。JNI 関数を追加するときは先頭で共有ロックを取ること（DD-18）。
 
 ### C++ 例外を JNI の外に出さない
 `processFrame` の C++ 例外は Java 例外に変換し、そのフレームだけを破棄する（DD-19）。スライダーの範囲内で例外が出る場合は、プラグイン側で値を制限すること。

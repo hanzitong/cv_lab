@@ -8,10 +8,10 @@
 // ヘルパー — cv::Mat の生データを渡す
 // ─────────────────────────────────────────────────────────────────────────────
 
-static IProcessor::Output runFrame(ProcessorRegistry& reg,
+static IProcessor::Output run_frame(ProcessorRegistry& reg,
                                     const cv::Mat& gray,
                                     int rotation = 0) {
-    return reg.processFrame(gray.data, gray.cols, gray.rows, rotation);
+    return reg.process_frame(gray.data, gray.cols, gray.rows, rotation);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -25,43 +25,43 @@ protected:
 };
 
 TEST_F(ProcessorRegistryTest, ListPlugins_NonEmpty) {
-    EXPECT_FALSE(reg.listPlugins().empty());
+    EXPECT_FALSE(reg.list_plugins().empty());
 }
 
 TEST_F(ProcessorRegistryTest, ListPlugins_ContainsORB) {
-    auto names = reg.listPlugins();
+    auto names = reg.list_plugins();
     EXPECT_NE(std::find(names.begin(), names.end(), "ORB"), names.end());
 }
 
 TEST_F(ProcessorRegistryTest, ListPlugins_ContainsSIFT) {
-    auto names = reg.listPlugins();
+    auto names = reg.list_plugins();
     EXPECT_NE(std::find(names.begin(), names.end(), "SIFT"), names.end());
 }
 
 TEST_F(ProcessorRegistryTest, ListPlugins_ContainsAKAZE) {
-    auto names = reg.listPlugins();
+    auto names = reg.list_plugins();
     EXPECT_NE(std::find(names.begin(), names.end(), "AKAZE"), names.end());
 }
 
 TEST_F(ProcessorRegistryTest, ListPlugins_ContainsCanny) {
-    auto names = reg.listPlugins();
+    auto names = reg.list_plugins();
     EXPECT_NE(std::find(names.begin(), names.end(), "Canny"), names.end());
 }
 
 TEST_F(ProcessorRegistryTest, GetParamDefs_ORB_NonEmpty) {
-    EXPECT_FALSE(reg.getParamDefs("ORB").empty());
+    EXPECT_FALSE(reg.get_param_defs("ORB").empty());
 }
 
 TEST_F(ProcessorRegistryTest, GetParamDefs_UnknownPlugin_ReturnsEmpty) {
-    EXPECT_TRUE(reg.getParamDefs("NonExistent").empty());
+    EXPECT_TRUE(reg.get_param_defs("NonExistent").empty());
 }
 
 TEST_F(ProcessorRegistryTest, GetParamDefs_AllPluginsHaveValidRanges) {
-    for (const auto& name : reg.listPlugins()) {
-        for (const auto& d : reg.getParamDefs(name)) {
+    for (const auto& name : reg.list_plugins()) {
+        for (const auto& d : reg.get_param_defs(name)) {
             EXPECT_LT(d.min, d.max)
                 << name << "/" << d.key << ": invalid range";
-            EXPECT_TRUE(d.defaultValue >= d.min && d.defaultValue <= d.max)
+            EXPECT_TRUE(d.default_value >= d.min && d.default_value <= d.max)
                 << name << "/" << d.key << ": default out of range";
         }
     }
@@ -72,88 +72,88 @@ TEST_F(ProcessorRegistryTest, GetParamDefs_AllPluginsHaveValidRanges) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_F(ProcessorRegistryTest, DefaultPlugin_ProcessFrame_DoesNotCrash) {
-    EXPECT_NO_THROW(runFrame(reg, TestImage::checkerboard(W, H)));
+    EXPECT_NO_THROW(run_frame(reg, TestImage::checkerboard(W, H)));
 }
 
 TEST_F(ProcessorRegistryTest, DefaultPlugin_ProcessingTimeIsPositive) {
-    auto out = runFrame(reg, TestImage::checkerboard(W, H));
-    EXPECT_GT(out.processingTimeMs, 0.f);
+    auto out = run_frame(reg, TestImage::checkerboard(W, H));
+    EXPECT_GT(out.processing_time_ms, 0.f);
 }
 
 TEST_F(ProcessorRegistryTest, DefaultPlugin_OutputTypeIsKEYPOINTS) {
-    auto out = runFrame(reg, TestImage::checkerboard(W, H));
-    EXPECT_EQ(OutputType::KEYPOINTS, out.outputType);
+    auto out = run_frame(reg, TestImage::checkerboard(W, H));
+    EXPECT_EQ(OutputType::KEYPOINTS, out.output_type);
 }
 
 TEST_F(ProcessorRegistryTest, DefaultPlugin_DetectsKeypointsOnCheckerboard) {
-    auto out = runFrame(reg, TestImage::checkerboard(W, H));
+    auto out = run_frame(reg, TestImage::checkerboard(W, H));
     EXPECT_GT(out.keypoints.size(), 0u);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ProcessorRegistryTest — selectPlugin + outputType
+// ProcessorRegistryTest — select_plugin + output_type
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_ORB_DetectsKeypoints) {
-    reg.selectPlugin("ORB");
-    EXPECT_GT(runFrame(reg, TestImage::checkerboard(W, H)).keypoints.size(), 0u);
+    reg.select_plugin("ORB");
+    EXPECT_GT(run_frame(reg, TestImage::checkerboard(W, H)).keypoints.size(), 0u);
 }
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_SIFT_DetectsKeypoints) {
-    reg.selectPlugin("SIFT");
-    EXPECT_GT(runFrame(reg, TestImage::checkerboard(W, H)).keypoints.size(), 0u);
+    reg.select_plugin("SIFT");
+    EXPECT_GT(run_frame(reg, TestImage::checkerboard(W, H)).keypoints.size(), 0u);
 }
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_AKAZE_DetectsKeypoints) {
-    reg.selectPlugin("AKAZE");
-    EXPECT_GT(runFrame(reg, TestImage::checkerboard(W, H)).keypoints.size(), 0u);
+    reg.select_plugin("AKAZE");
+    EXPECT_GT(run_frame(reg, TestImage::checkerboard(W, H)).keypoints.size(), 0u);
 }
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_Canny_ReturnsOVERLAY_IMAGE) {
-    reg.selectPlugin("Canny");
-    auto out = runFrame(reg, TestImage::checkerboard(W, H));
-    EXPECT_EQ(OutputType::OVERLAY_IMAGE, out.outputType);
+    reg.select_plugin("Canny");
+    auto out = run_frame(reg, TestImage::checkerboard(W, H));
+    EXPECT_EQ(OutputType::OVERLAY_IMAGE, out.output_type);
 }
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_Canny_OverlayNotEmpty) {
-    reg.selectPlugin("Canny");
-    auto out = runFrame(reg, TestImage::checkerboard(W, H));
-    EXPECT_FALSE(out.overlayImage.empty());
-    EXPECT_EQ(W, out.overlayImage.cols);
-    EXPECT_EQ(H, out.overlayImage.rows);
+    reg.select_plugin("Canny");
+    auto out = run_frame(reg, TestImage::checkerboard(W, H));
+    EXPECT_FALSE(out.overlay_image.empty());
+    EXPECT_EQ(W, out.overlay_image.cols);
+    EXPECT_EQ(H, out.overlay_image.rows);
 }
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_OpticalFlow_ReturnsPOINT_VECTORS) {
-    reg.selectPlugin("OpticalFlow");
-    auto out = runFrame(reg, TestImage::checkerboard(W, H));
-    EXPECT_EQ(OutputType::POINT_VECTORS, out.outputType);
+    reg.select_plugin("OpticalFlow");
+    auto out = run_frame(reg, TestImage::checkerboard(W, H));
+    EXPECT_EQ(OutputType::POINT_VECTORS, out.output_type);
 }
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_SwitchBackToOpticalFlow_ForgetsOldFrame) {
-    reg.selectPlugin("OpticalFlow");
-    runFrame(reg, TestImage::checkerboard(W, H));
-    reg.selectPlugin("ORB");
-    reg.selectPlugin("OpticalFlow");
+    reg.select_plugin("OpticalFlow");
+    run_frame(reg, TestImage::checkerboard(W, H));
+    reg.select_plugin("ORB");
+    reg.select_plugin("OpticalFlow");
     // 切り替える前のフレームを覚えていれば、ここで矢印が出てしまう
-    EXPECT_TRUE(runFrame(reg, TestImage::checkerboard(W, H)).arrowStarts.empty());
+    EXPECT_TRUE(run_frame(reg, TestImage::checkerboard(W, H)).arrow_starts.empty());
 }
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_Unknown_DoesNotCrashOrChange) {
-    reg.selectPlugin("ORB");
-    auto before = runFrame(reg, TestImage::checkerboard(W, H)).keypoints.size();
+    reg.select_plugin("ORB");
+    auto before = run_frame(reg, TestImage::checkerboard(W, H)).keypoints.size();
 
-    reg.selectPlugin("NonExistent");  // 現在のプラグインは変わらない
-    auto after = runFrame(reg, TestImage::checkerboard(W, H)).keypoints.size();
+    reg.select_plugin("NonExistent");  // 現在のプラグインは変わらない
+    auto after = run_frame(reg, TestImage::checkerboard(W, H)).keypoints.size();
 
     EXPECT_EQ(before, after);
 }
 
 TEST_F(ProcessorRegistryTest, SelectPlugin_MultipleSwitch_DoesNotCrash) {
-    auto names = reg.listPlugins();
+    auto names = reg.list_plugins();
     for (int i = 0; i < 3; ++i)
         for (const auto& n : names) {
-            reg.selectPlugin(n);
-            EXPECT_NO_THROW(runFrame(reg, TestImage::checkerboard(W, H)));
+            reg.select_plugin(n);
+            EXPECT_NO_THROW(run_frame(reg, TestImage::checkerboard(W, H)));
         }
 }
 
@@ -162,8 +162,8 @@ TEST_F(ProcessorRegistryTest, SelectPlugin_MultipleSwitch_DoesNotCrash) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_F(ProcessorRegistryTest, ORB_KeypointsWithinBounds_NoRotation) {
-    reg.selectPlugin("ORB");
-    auto out = runFrame(reg, TestImage::checkerboard(W, H), 0);
+    reg.select_plugin("ORB");
+    auto out = run_frame(reg, TestImage::checkerboard(W, H), 0);
     for (const auto& kp : out.keypoints) {
         EXPECT_GE(kp.pt.x, 0.f); EXPECT_LT(kp.pt.x, W);
         EXPECT_GE(kp.pt.y, 0.f); EXPECT_LT(kp.pt.y, H);
@@ -171,8 +171,8 @@ TEST_F(ProcessorRegistryTest, ORB_KeypointsWithinBounds_NoRotation) {
 }
 
 TEST_F(ProcessorRegistryTest, Rotation90_KeypointsWithinSwappedBounds) {
-    reg.selectPlugin("ORB");
-    auto out = runFrame(reg, TestImage::checkerboard(W, H), 90);
+    reg.select_plugin("ORB");
+    auto out = run_frame(reg, TestImage::checkerboard(W, H), 90);
     for (const auto& kp : out.keypoints) {
         EXPECT_GE(kp.pt.x, 0.f); EXPECT_LT(kp.pt.x, H);  // 回転後: 幅=H
         EXPECT_GE(kp.pt.y, 0.f); EXPECT_LT(kp.pt.y, W);  // 回転後: 高さ=W
@@ -180,8 +180,8 @@ TEST_F(ProcessorRegistryTest, Rotation90_KeypointsWithinSwappedBounds) {
 }
 
 TEST_F(ProcessorRegistryTest, Rotation180_KeypointsWithinOriginalBounds) {
-    reg.selectPlugin("ORB");
-    auto out = runFrame(reg, TestImage::checkerboard(W, H), 180);
+    reg.select_plugin("ORB");
+    auto out = run_frame(reg, TestImage::checkerboard(W, H), 180);
     for (const auto& kp : out.keypoints) {
         EXPECT_GE(kp.pt.x, 0.f); EXPECT_LT(kp.pt.x, W);
         EXPECT_GE(kp.pt.y, 0.f); EXPECT_LT(kp.pt.y, H);
@@ -189,8 +189,8 @@ TEST_F(ProcessorRegistryTest, Rotation180_KeypointsWithinOriginalBounds) {
 }
 
 TEST_F(ProcessorRegistryTest, Rotation270_KeypointsWithinSwappedBounds) {
-    reg.selectPlugin("ORB");
-    auto out = runFrame(reg, TestImage::checkerboard(W, H), 270);
+    reg.select_plugin("ORB");
+    auto out = run_frame(reg, TestImage::checkerboard(W, H), 270);
     for (const auto& kp : out.keypoints) {
         EXPECT_GE(kp.pt.x, 0.f); EXPECT_LT(kp.pt.x, H);
         EXPECT_GE(kp.pt.y, 0.f); EXPECT_LT(kp.pt.y, W);
@@ -198,7 +198,7 @@ TEST_F(ProcessorRegistryTest, Rotation270_KeypointsWithinSwappedBounds) {
 }
 
 TEST_F(ProcessorRegistryTest, InvalidRotation_DoesNotCrash) {
-    EXPECT_NO_THROW(runFrame(reg, TestImage::checkerboard(W, H), 45));
+    EXPECT_NO_THROW(run_frame(reg, TestImage::checkerboard(W, H), 45));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -206,23 +206,23 @@ TEST_F(ProcessorRegistryTest, InvalidRotation_DoesNotCrash) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_F(ProcessorRegistryTest, SetParameter_nFeatures10_LimitsORBOutput) {
-    reg.selectPlugin("ORB");
-    reg.setParameter("nFeatures", 10.f);
-    EXPECT_LE(runFrame(reg, TestImage::checkerboard(W, H)).keypoints.size(), 10u);
+    reg.select_plugin("ORB");
+    reg.set_parameter("nFeatures", 10.f);
+    EXPECT_LE(run_frame(reg, TestImage::checkerboard(W, H)).keypoints.size(), 10u);
 }
 
 TEST_F(ProcessorRegistryTest, SetParameter_UnknownKey_DoesNotCrash) {
-    EXPECT_NO_THROW(reg.setParameter("doesNotExist", 99.f));
-    EXPECT_NO_THROW(runFrame(reg, TestImage::checkerboard(W, H)));
+    EXPECT_NO_THROW(reg.set_parameter("doesNotExist", 99.f));
+    EXPECT_NO_THROW(run_frame(reg, TestImage::checkerboard(W, H)));
 }
 
 TEST_F(ProcessorRegistryTest, SetParameter_Canny_HighThreshold_ReducesEdges) {
-    reg.selectPlugin("Canny");
-    reg.setParameter("threshold2", 10.f);
-    auto more = cv::countNonZero(runFrame(reg, TestImage::checkerboard(W, H)).overlayImage);
+    reg.select_plugin("Canny");
+    reg.set_parameter("threshold2", 10.f);
+    auto more = cv::countNonZero(run_frame(reg, TestImage::checkerboard(W, H)).overlay_image);
 
-    reg.setParameter("threshold2", 250.f);
-    auto fewer = cv::countNonZero(runFrame(reg, TestImage::checkerboard(W, H)).overlayImage);
+    reg.set_parameter("threshold2", 250.f);
+    auto fewer = cv::countNonZero(run_frame(reg, TestImage::checkerboard(W, H)).overlay_image);
 
     EXPECT_GE(more, fewer);
 }
@@ -232,16 +232,16 @@ TEST_F(ProcessorRegistryTest, SetParameter_Canny_HighThreshold_ReducesEdges) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_F(ProcessorRegistryTest, RepeatedCalls_AreConsistent) {
-    reg.selectPlugin("ORB");
+    reg.select_plugin("ORB");
     const auto img = TestImage::checkerboard(W, H);
-    auto count0 = runFrame(reg, img).keypoints.size();
+    auto count0 = run_frame(reg, img).keypoints.size();
     for (int i = 0; i < 10; ++i)
-        EXPECT_EQ(count0, runFrame(reg, img).keypoints.size()) << "inconsistent at " << i;
+        EXPECT_EQ(count0, run_frame(reg, img).keypoints.size()) << "inconsistent at " << i;
 }
 
 TEST_F(ProcessorRegistryTest, ProcessFrame_100Frames_DoesNotCrash) {
     for (int i = 0; i < 100; ++i)
-        EXPECT_NO_THROW(runFrame(reg, TestImage::checkerboard(W, H)));
+        EXPECT_NO_THROW(run_frame(reg, TestImage::checkerboard(W, H)));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -249,23 +249,23 @@ TEST_F(ProcessorRegistryTest, ProcessFrame_100Frames_DoesNotCrash) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_F(ProcessorRegistryTest, ThreadSafety_ConcurrentSetAndProcess) {
-    reg.selectPlugin("ORB");
+    reg.select_plugin("ORB");
     std::atomic<bool> stop{false};
     std::atomic<int>  crashes{0};
     const auto img = TestImage::checkerboard(W, H);
 
     std::thread producer([&]() {
         while (!stop.load()) {
-            try { runFrame(reg, img); }
+            try { run_frame(reg, img); }
             catch (...) { crashes++; }
         }
     });
 
     for (int i = 0; i < 50; ++i) {
-        reg.setParameter("nFeatures", static_cast<float>(100 + i));
+        reg.set_parameter("nFeatures", static_cast<float>(100 + i));
         if (i % 10 == 0) {
-            auto names = reg.listPlugins();
-            reg.selectPlugin(names[i % names.size()]);
+            auto names = reg.list_plugins();
+            reg.select_plugin(names[i % names.size()]);
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
@@ -276,13 +276,13 @@ TEST_F(ProcessorRegistryTest, ThreadSafety_ConcurrentSetAndProcess) {
 }
 
 TEST_F(ProcessorRegistryTest, ThreadSafety_TwoProcessFrameThreads) {
-    reg.selectPlugin("ORB");
+    reg.select_plugin("ORB");
     const auto img = TestImage::checkerboard(W, H);
     std::atomic<int> crashes{0};
 
     auto worker = [&]() {
         for (int i = 0; i < 30; ++i) {
-            try { runFrame(reg, img); }
+            try { run_frame(reg, img); }
             catch (...) { crashes++; }
         }
     };

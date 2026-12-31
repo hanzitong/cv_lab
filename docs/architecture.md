@@ -63,7 +63,7 @@ CameraPreview.analyzeFrame()
   ▼
 ProcessorJni.processFrame(yuv, w, h, rotation)
   ▼
-ProcessorRegistry::processFrame()
+ProcessorRegistry::process_frame()
   │  cv::Mat でラップ → cv::rotate → current_->process(gray)
   ▼
 jni_bridge.cpp: ProcessOutput を構築
@@ -82,7 +82,7 @@ ProcessingOverlay / StatsBar を再描画（メインスレッド）
 Slider → ParameterPanel → MainViewModel.onParameterChanged()
   │  StateFlow 更新（即座に UI 反映）
   ▼
-ProcessorJni.setParameter() → ProcessorRegistry::setParameter()
+ProcessorJni.setParameter() → ProcessorRegistry::set_parameter()
   └  次に処理するフレームから反映
 ```
 
@@ -105,7 +105,7 @@ ProcessorJni.setParameter() → ProcessorRegistry::setParameter()
 
 | ロック | 場所 | 守るもの |
 |--------|------|---------|
-| `gLifetimeMutex` | `jni_bridge.cpp` | `gRegistry` と `gOutputClass` の寿命（DD-18） |
+| `g_lifetime_mutex` | `jni_bridge.cpp` | `g_registry` と `g_output_class` の寿命（DD-18） |
 | `mutex_` | `ProcessorRegistry` | 選択中プラグインとパラメーター（DD-06） |
 
 重い処理の実行中は、`setParameter` / `selectPlugin` / `destroy` がフレーム処理の完了を待つ。

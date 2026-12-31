@@ -8,9 +8,9 @@
 class OpticalFlowProcessor : public IProcessor {
 public:
     std::string           name()       const override { return "OpticalFlow"; }
-    OutputType            outputType() const override { return OutputType::POINT_VECTORS; }
-    std::vector<ParamDef> paramDefs()  const override;
-    void                  setParameter(const std::string& key, float value) override;
+    OutputType            output_type() const override { return OutputType::POINT_VECTORS; }
+    std::vector<ParamDef> param_defs()  const override;
+    void                  set_parameter(const std::string& key, float value) override;
     Output                process(const cv::Mat& gray) override;
     void                  reset_frame_history() override;
 
@@ -25,7 +25,7 @@ private:
     // 1フレームの間の動きは数 px と小さいので、矢印をこの倍率で伸ばして描く
     int   arrow_length_scale_        = 5;
 
-    // 前のフレームのコピー。processFrame が渡す gray は JNI の配列を指すだけなので、
+    // 前のフレームのコピー。process_frame が渡す gray は JNI の配列を指すだけなので、
     // 次のフレームまで残すには、中身をコピーしておく必要がある
     cv::Mat previous_gray_frame_;
 };
