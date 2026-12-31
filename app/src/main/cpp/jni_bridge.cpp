@@ -110,7 +110,7 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_listPlugins(JNIEnv* env, jobject) {
     return arr;
 }
 
-// プラグインのパラメーター定義を "key|displayName|min|max|default|isInt" 形式で返す
+// プラグインのパラメーター定義を "key|displayName|min|max|default|isInt|sliderStep" 形式で返す
 JNIEXPORT jobjectArray JNICALL
 Java_com_hanzitong_cvlab_jni_ProcessorJni_getPluginDefs(
         JNIEnv* env, jobject, jstring jname) {
@@ -126,9 +126,9 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_getPluginDefs(
         const auto& d = defs[i];
         // %g 形式で不要なゼロを除去し、Kotlin の toFloat() で読める文字列を生成
         char buf[256];
-        std::snprintf(buf, sizeof(buf), "%s|%s|%g|%g|%g|%d",
+        std::snprintf(buf, sizeof(buf), "%s|%s|%g|%g|%g|%d|%g",
             d.key.c_str(), d.displayName.c_str(),
-            d.min, d.max, d.defaultValue, d.isInt ? 1 : 0);
+            d.min, d.max, d.defaultValue, d.isInt ? 1 : 0, d.slider_step);
         jstring s = env->NewStringUTF(buf);
         env->SetObjectArrayElement(arr, i, s);
         env->DeleteLocalRef(s);

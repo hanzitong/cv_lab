@@ -29,35 +29,37 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 
 ## 3. プラグインとパラメーター
 
+スライダーの範囲は、Pixel 7a の解析のフレーム（640×480 を目標にし、端末を縦に持つと 480×640 に回転する）で、結果の変化が見て分かる値に絞っている（issue #11）。
+
 ### SIFT
 
 | パラメーター | 範囲 | デフォルト |
 |-------------|------|---------|
 | nFeatures（最大特徴点数） | 0 – 2000 | 500 |
-| nOctaveLayers | 1 – 8 | 3 |
+| nOctaveLayers | 1 – 6 | 3 |
 | contrastThreshold | 0.01 – 0.10 | 0.04 |
-| edgeThreshold | 1 – 30 | 10 |
+| edgeThreshold | 2 – 30 | 10 |
 | sigma | 0.5 – 3.0 | 1.6 |
 
 ### ORB
 
 | パラメーター | 範囲 | デフォルト |
 |-------------|------|---------|
-| nFeatures | 100 – 5000 | 500 |
+| nFeatures | 50 – 2000 | 500 |
 | scaleFactor | 1.1 – 2.0 | 1.2 |
-| nLevels | 1 – 16 | 8 |
+| nLevels | 1 – 12 | 8 |
 | edgeThreshold | 1 – 63 | 31 |
-| fastThreshold | 1 – 40 | 20 |
+| fastThreshold | 1 – 60 | 20 |
 
-ピラミッド最上段が 1px 未満になる組み合わせ（例: scaleFactor 2.0 と nLevels 16）では、段数を画像サイズに収まる数に自動で制限する。
+ピラミッド最上段が 1px 未満になる組み合わせ（例: scaleFactor 2.0 と nLevels 12）では、段数を画像サイズに収まる数に自動で制限する。
 
 ### AKAZE
 
 | パラメーター | 範囲 | デフォルト |
 |-------------|------|---------|
-| threshold | 0.0001 – 0.01 | 0.001 |
-| nOctaves | 1 – 8 | 4 |
-| nOctaveLayers | 1 – 8 | 4 |
+| threshold | 0.0001 – 0.003 | 0.001 |
+| nOctaves | 1 – 5 | 4 |
+| nOctaveLayers | 1 – 6 | 4 |
 
 ### Canny
 
@@ -65,7 +67,7 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 |-------------|------|---------|
 | threshold1 | 0 – 300 | 50 |
 | threshold2 | 0 – 300 | 150 |
-| apertureSize | 3 – 7（偶数は次の奇数に丸める） | 3 |
+| apertureSize | 3, 5, 7（スライダーは 2 刻み） | 3 |
 
 ### HoughLines
 
@@ -76,7 +78,7 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | rho | 1 – 5 | 1 |
 | threshold | 10 – 200 | 80 |
 | minLineLength | 10 – 300 | 50 |
-| maxLineGap | 0 – 100 | 10 |
+| maxLineGap | 0 – 50 | 10 |
 
 ### HoughCircles
 
@@ -88,8 +90,10 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | minDist | 10 – 300 | 50 |
 | param1 | 50 – 300 | 100 |
 | param2 | 10 – 100 | 30 |
-| minRadius | 0 – 200 | 10 |
-| maxRadius | 1 – 500 | 200 |
+| minRadius | 0 – 150 | 10 |
+| maxRadius | 10 – 240 | 200 |
+
+minRadius が maxRadius より大きいときは、maxRadius を minRadius に合わせて検出する。
 
 ### OpticalFlow
 
@@ -112,7 +116,7 @@ Lucas-Kanade 法のオプティカルフロー（DD-21）。前のフレーム�
 |-------------|------|---------|
 | operation | 0=Erosion, 1=Dilation, 2=Opening, 3=Closing, 4=Gradient, 5=TopHat, 6=BlackHat | 4 |
 | kernelShape | 0=RECT, 1=CROSS, 2=ELLIPSE | 2 |
-| kernelSize | 1 – 21（偶数は次の奇数に丸める） | 5 |
+| kernelSize | 1 – 21 の奇数（スライダーは 2 刻み） | 5 |
 | iterations | 1 – 5 | 1 |
 
 ---
@@ -137,7 +141,7 @@ Lucas-Kanade 法のオプティカルフロー（DD-21）。前のフレーム�
 init()
 destroy()
 listPlugins(): Array<String>
-getPluginDefs(name: String): Array<String>   // "key|displayName|min|max|default|isInt"
+getPluginDefs(name: String): Array<String>   // "key|displayName|min|max|default|isInt|sliderStep"
 selectPlugin(name: String)
 setParameter(key: String, value: Float)
 processFrame(yuvBytes: ByteArray, width: Int, height: Int, rotationDegrees: Int): ProcessOutput

@@ -5,7 +5,7 @@ std::vector<ParamDef> CannyProcessor::paramDefs() const {
     return {
         {"threshold1",   "Low Threshold",  0.f,  300.f, 50.f,  false},
         {"threshold2",   "High Threshold", 0.f,  300.f, 150.f, false},
-        {"apertureSize", "Aperture Size",  3.f,  7.f,   3.f,   true},
+        {"apertureSize", "Aperture Size",  3.f,  7.f,   3.f,   true,  2.f},
     };
 }
 

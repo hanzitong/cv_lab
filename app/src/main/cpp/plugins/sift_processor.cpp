@@ -10,9 +10,9 @@ void SIFTProcessor::rebuild() {
 std::vector<ParamDef> SIFTProcessor::paramDefs() const {
     return {
         {"nFeatures",         "Max Features",       0.f,    2000.f,  500.f,  true},
-        {"nOctaveLayers",     "Octave Layers",      1.f,    8.f,     3.f,    true},
+        {"nOctaveLayers",     "Octave Layers",      1.f,    6.f,     3.f,    true},
         {"contrastThreshold", "Contrast Threshold", 0.01f,  0.10f,   0.04f,  false},
-        {"edgeThreshold",     "Edge Threshold",     1.f,    30.f,    10.f,   true},
+        {"edgeThreshold",     "Edge Threshold",     2.f,    30.f,    10.f,   true},
         {"sigma",             "Sigma",              0.5f,   3.0f,    1.6f,   false},
     };
 }

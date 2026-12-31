@@ -555,6 +555,12 @@ TEST_F(HoughCirclesProcessorTest, Process_ArrowVectorsAndOverlayAreEmpty) {
     EXPECT_TRUE(out.overlayImage.empty());
 }
 
+TEST_F(HoughCirclesProcessorTest, Process_MinRadiusAboveMaxRadius_DoesNotThrow) {
+    proc.setParameter("minRadius", 150.f);
+    proc.setParameter("maxRadius", 10.f);
+    EXPECT_NO_THROW(proc.process(TestImage::circled(W, H)));
+}
+
 TEST_F(HoughCirclesProcessorTest, SetParameter_UnknownKey_DoesNotCrash) {
     EXPECT_NO_THROW(proc.setParameter("unknown", 0.f));
     EXPECT_NO_THROW(proc.process(TestImage::circled(W, H)));
@@ -678,4 +684,22 @@ TEST_F(OpticalFlowProcessorTest, SetParameter_MaxCorners_LimitsVectors) {
     proc.setParameter("maxCorners", 20.f);
     proc.process(first_frame);
     EXPECT_LE(proc.process(shift_image(first_frame, 1.f, 1.f)).arrowStarts.size(), 20u);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 奇数だけを取るパラメーターのスライダーは、2 刻みで動く（issue #11）
+// ─────────────────────────────────────────────────────────────────────────────
+
+static float slider_step_of(const std::vector<ParamDef>& param_defs, const std::string& param_key) {
+    for (const auto& d : param_defs)
+        if (d.key == param_key) return d.slider_step;
+    return -1.f;
+}
+
+TEST(OddOnlyParameterTest, CannyApertureSize_SliderStepIsTwo) {
+    EXPECT_FLOAT_EQ(2.f, slider_step_of(CannyProcessor().paramDefs(), "apertureSize"));
+}
+
+TEST(OddOnlyParameterTest, MorphologyKernelSize_SliderStepIsTwo) {
+    EXPECT_FLOAT_EQ(2.f, slider_step_of(MorphologyProcessor().paramDefs(), "kernelSize"));
 }

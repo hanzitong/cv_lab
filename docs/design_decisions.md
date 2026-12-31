@@ -273,7 +273,7 @@ screenY = keypointY * scale + offsetY
 
 ## DD-17: パラメーター定義の文字列シリアライズ（JNI 境界）
 
-**判断**: `getPluginDefs(name)` は `"key|displayName|min|max|default|isInt"` 形式の文字列配列を返す。専用の JNI クラスは作らない。
+**判断**: `getPluginDefs(name)` は `"key|displayName|min|max|default|isInt|sliderStep"` 形式の文字列配列を返す。`sliderStep` は、スライダーの1目盛りの大きさで、0 のときは、`isInt` なら 1、そうでなければ連続にする（issue #11）。専用の JNI クラスは作らない。
 
 **根拠**:
 - `ParamDef` を JNI クラスとして公開すると、フィールドアクセスごとに `GetFieldID` が必要になり、キャッシュが複雑になる。

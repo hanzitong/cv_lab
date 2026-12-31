@@ -88,6 +88,24 @@ class MainViewModelTest {
     // ─── loadPlugins ──────────────────────────────────────────────────────────
 
     @Test
+    fun `loadPlugins reads sliderStep from the seventh field`() {
+        every { mockApi.getPluginDefs("Canny") } returns arrayOf(
+            "apertureSize|Aperture Size|3|7|3|1|2"
+        )
+        viewModel.loadPlugins()
+        val apertureDef = viewModel.uiState.value.plugins
+            .first { it.name == "Canny" }.params.first()
+        assertEquals(2f, apertureDef.sliderStep)
+    }
+
+    @Test
+    fun `loadPlugins treats a missing sliderStep as zero`() {
+        viewModel.loadPlugins()
+        val orbDefs = viewModel.uiState.value.plugins.first { it.name == "ORB" }.params
+        orbDefs.forEach { assertEquals(0f, it.sliderStep) }
+    }
+
+    @Test
     fun `loadPlugins populates plugins list from api`() {
         viewModel.loadPlugins()
         assertEquals(4, viewModel.uiState.value.plugins.size)

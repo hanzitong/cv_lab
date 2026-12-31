@@ -80,7 +80,7 @@ class ProcessorJniTest {
     fun getPluginDefs_ORB_defsHaveCorrectFormat() {
         ProcessorJni.getPluginDefs("ORB").forEach { defStr ->
             val parts = defStr.split("|")
-            assertEquals("def should have 6 pipe-separated fields: $defStr", 6, parts.size)
+            assertEquals("def should have 7 pipe-separated fields: $defStr", 7, parts.size)
             // key は空でないこと
             assertTrue(parts[0].isNotEmpty())
             // min < max

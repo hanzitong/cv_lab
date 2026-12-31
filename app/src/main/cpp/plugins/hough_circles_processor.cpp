@@ -1,5 +1,6 @@
 #include "hough_circles_processor.h"
 #include <opencv2/imgproc.hpp>
+#include <algorithm>
 
 std::vector<ParamDef> HoughCirclesProcessor::paramDefs() const {
     return {
@@ -7,8 +8,8 @@ std::vector<ParamDef> HoughCirclesProcessor::paramDefs() const {
         {"minDist",   "Min Dist (px)",  10.f, 300.f, 50.f, false},
         {"param1",    "Canny High",     50.f, 300.f, 100.f,false},
         {"param2",    "Vote Threshold", 10.f, 100.f, 30.f, false},
-        {"minRadius", "Min Radius (px)",0.f,  200.f, 10.f, true},
-        {"maxRadius", "Max Radius (px)",1.f,  500.f, 200.f,true},
+        {"minRadius", "Min Radius (px)",0.f,  150.f, 10.f, true},
+        {"maxRadius", "Max Radius (px)",10.f, 240.f, 200.f,true},
     };
 }
 
@@ -29,8 +30,11 @@ IProcessor::Output HoughCirclesProcessor::process(const cv::Mat& gray) {
     cv::GaussianBlur(gray, blurred, cv::Size(9, 9), 2.0);
 
     std::vector<cv::Vec3f> circles;
+    // Min Radius を Max Radius より大きくしたときは、Max Radius を Min Radius に合わせる。
+    // スライダーは1本ずつ動くので、2本の大小を UI の側で保つことはできない
+    const int effective_max_radius_px = std::max(maxRadius_, minRadius_);
     cv::HoughCircles(blurred, circles, cv::HOUGH_GRADIENT,
-                     dp_, minDist_, param1_, param2_, minRadius_, maxRadius_);
+                     dp_, minDist_, param1_, param2_, minRadius_, effective_max_radius_px);
 
     out.keypoints.reserve(circles.size());
     for (const auto& c : circles) {
