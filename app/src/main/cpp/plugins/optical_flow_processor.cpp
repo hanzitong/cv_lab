@@ -2,7 +2,7 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/video/tracking.hpp>
 
-std::vector<ParamDef> OpticalFlowProcessor::paramDefs() const {
+std::vector<ParamDef> OpticalFlowProcessor::param_defs() const {
     return {
         {"maxCorners",   "Max Points",        20.f,    500.f, 150.f,  true},
         {"qualityLevel", "Corner Quality",    0.001f,  0.1f,  0.01f,  false},
@@ -13,7 +13,7 @@ std::vector<ParamDef> OpticalFlowProcessor::paramDefs() const {
     };
 }
 
-void OpticalFlowProcessor::setParameter(const std::string& key, float value) {
+void OpticalFlowProcessor::set_parameter(const std::string& key, float value) {
     if      (key == "maxCorners")   max_tracked_corners_     = static_cast<int>(value);
     else if (key == "qualityLevel") corner_quality_level_    = value;
     else if (key == "minDistance")  min_corner_distance_px_  = static_cast<int>(value);
@@ -28,7 +28,7 @@ void OpticalFlowProcessor::reset_frame_history() {
 
 IProcessor::Output OpticalFlowProcessor::process(const cv::Mat& gray) {
     Output out;
-    out.outputType = OutputType::POINT_VECTORS;
+    out.output_type = OutputType::POINT_VECTORS;
 
     // 最初のフレームと、端末の回転でフレームの大きさが変わった直後は、比べる相手がない
     const bool has_comparable_previous_frame =
@@ -53,14 +53,14 @@ IProcessor::Output OpticalFlowProcessor::process(const cv::Mat& gray) {
                 cv::Size(tracking_window_size_px_, tracking_window_size_px_),
                 max_pyramid_level_);
 
-            out.arrowStarts.reserve(corners_in_previous_frame.size());
-            out.arrowEnds.reserve(corners_in_previous_frame.size());
+            out.arrow_starts.reserve(corners_in_previous_frame.size());
+            out.arrow_ends.reserve(corners_in_previous_frame.size());
             for (size_t i = 0; i < corners_in_previous_frame.size(); ++i) {
                 if (!corner_was_tracked[i]) continue;
                 const cv::Point2f& start_point = corners_in_previous_frame[i];
                 const cv::Point2f  motion_px   = tracked_corners_in_current_frame[i] - start_point;
-                out.arrowStarts.push_back(start_point);
-                out.arrowEnds.push_back(start_point + motion_px * static_cast<float>(arrow_length_scale_));
+                out.arrow_starts.push_back(start_point);
+                out.arrow_ends.push_back(start_point + motion_px * static_cast<float>(arrow_length_scale_));
             }
         }
     }

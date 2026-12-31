@@ -1,6 +1,6 @@
 #include "morphology_processor.h"
 
-std::vector<ParamDef> MorphologyProcessor::paramDefs() const {
+std::vector<ParamDef> MorphologyProcessor::param_defs() const {
     return {
         // 0=Erosion 1=Dilation 2=Opening 3=Closing 4=Gradient 5=TopHat 6=BlackHat
         {"operation",   "Operation",    0.f,  6.f,  4.f,  true},
@@ -11,24 +11,24 @@ std::vector<ParamDef> MorphologyProcessor::paramDefs() const {
     };
 }
 
-void MorphologyProcessor::setParameter(const std::string& key, float value) {
+void MorphologyProcessor::set_parameter(const std::string& key, float value) {
     if      (key == "operation")   operation_   = static_cast<int>(value);
-    else if (key == "kernelShape") kernelShape_ = static_cast<int>(value);
-    else if (key == "kernelSize")  kernelSize_  = static_cast<int>(value) | 1;  // 奇数に丸める
+    else if (key == "kernelShape") kernel_shape_ = static_cast<int>(value);
+    else if (key == "kernelSize")  kernel_size_  = static_cast<int>(value) | 1;  // 奇数に丸める
     else if (key == "iterations")  iterations_  = static_cast<int>(value);
 }
 
-cv::Mat MorphologyProcessor::buildKernel() const {
+cv::Mat MorphologyProcessor::build_kernel() const {
     int shape;
-    switch (kernelShape_) {
+    switch (kernel_shape_) {
         case 1:  shape = cv::MORPH_CROSS;   break;
         case 2:  shape = cv::MORPH_ELLIPSE; break;
         default: shape = cv::MORPH_RECT;    break;
     }
-    return cv::getStructuringElement(shape, {kernelSize_, kernelSize_});
+    return cv::getStructuringElement(shape, {kernel_size_, kernel_size_});
 }
 
-int MorphologyProcessor::cvMorphOp() const {
+int MorphologyProcessor::cv_morph_op() const {
     switch (operation_) {
         case 0: return -1;             // Erosion  (erode で処理)
         case 1: return -2;             // Dilation (dilate で処理)
@@ -43,17 +43,17 @@ int MorphologyProcessor::cvMorphOp() const {
 
 IProcessor::Output MorphologyProcessor::process(const cv::Mat& gray) {
     Output out;
-    out.outputType = OutputType::OVERLAY_IMAGE;
+    out.output_type = OutputType::OVERLAY_IMAGE;
 
-    const auto kernel = buildKernel();
-    const int  op     = cvMorphOp();
+    const auto kernel = build_kernel();
+    const int  op     = cv_morph_op();
 
     if (op == -1) {
-        cv::erode(gray, out.overlayImage, kernel, {-1, -1}, iterations_);
+        cv::erode(gray, out.overlay_image, kernel, {-1, -1}, iterations_);
     } else if (op == -2) {
-        cv::dilate(gray, out.overlayImage, kernel, {-1, -1}, iterations_);
+        cv::dilate(gray, out.overlay_image, kernel, {-1, -1}, iterations_);
     } else {
-        cv::morphologyEx(gray, out.overlayImage, op, kernel,
+        cv::morphologyEx(gray, out.overlay_image, op, kernel,
                          {-1, -1}, iterations_);
     }
 

@@ -2,7 +2,7 @@
 #include <opencv2/imgproc.hpp>
 #include <algorithm>
 
-std::vector<ParamDef> HoughCirclesProcessor::paramDefs() const {
+std::vector<ParamDef> HoughCirclesProcessor::param_defs() const {
     return {
         {"dp",        "DP (inv ratio)", 1.f,  3.f,   1.5f, false},
         {"minDist",   "Min Dist (px)",  10.f, 300.f, 50.f, false},
@@ -13,18 +13,18 @@ std::vector<ParamDef> HoughCirclesProcessor::paramDefs() const {
     };
 }
 
-void HoughCirclesProcessor::setParameter(const std::string& key, float value) {
+void HoughCirclesProcessor::set_parameter(const std::string& key, float value) {
     if      (key == "dp")        dp_        = value;
-    else if (key == "minDist")   minDist_   = value;
+    else if (key == "minDist")   min_dist_   = value;
     else if (key == "param1")    param1_    = value;
     else if (key == "param2")    param2_    = value;
-    else if (key == "minRadius") minRadius_ = static_cast<int>(value);
-    else if (key == "maxRadius") maxRadius_ = static_cast<int>(value);
+    else if (key == "minRadius") min_radius_ = static_cast<int>(value);
+    else if (key == "maxRadius") max_radius_ = static_cast<int>(value);
 }
 
 IProcessor::Output HoughCirclesProcessor::process(const cv::Mat& gray) {
     Output out;
-    out.outputType = OutputType::KEYPOINTS;
+    out.output_type = OutputType::KEYPOINTS;
 
     cv::Mat blurred;
     cv::GaussianBlur(gray, blurred, cv::Size(9, 9), 2.0);
@@ -32,9 +32,9 @@ IProcessor::Output HoughCirclesProcessor::process(const cv::Mat& gray) {
     std::vector<cv::Vec3f> circles;
     // Min Radius を Max Radius より大きくしたときは、Max Radius を Min Radius に合わせる。
     // スライダーは1本ずつ動くので、2本の大小を UI の側で保つことはできない
-    const int effective_max_radius_px = std::max(maxRadius_, minRadius_);
+    const int effective_max_radius_px = std::max(max_radius_, min_radius_);
     cv::HoughCircles(blurred, circles, cv::HOUGH_GRADIENT,
-                     dp_, minDist_, param1_, param2_, minRadius_, effective_max_radius_px);
+                     dp_, min_dist_, param1_, param2_, min_radius_, effective_max_radius_px);
 
     out.keypoints.reserve(circles.size());
     for (const auto& c : circles) {

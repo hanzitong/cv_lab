@@ -238,8 +238,8 @@ screenY = keypointY * scale + offsetY
 
 **根拠**:
 - Plan A（アルゴリズム固定）では、Canny エッジ検出のような「KEYPOINTS でない」出力を追加するたびに Kotlin の `Algorithm` enum・`UiState`・描画コードを修正する必要があった。
-- プラグインが自身の `name()`・`outputType()`・`paramDefs()` を宣言することで、Kotlin は実行時にこれらを問い合わせるだけでよい（DD-11の DI パターンを拡張）。
-- `ProcessorRegistry::listPlugins()` / `getParamDefs()` をJNI経由で公開し、Kotlin の `MainViewModel.loadPlugins()` が起動時に一度問い合わせて `UiState.plugins` に保存する。以降の UI 表示はすべてこのデータ駆動で動作する。
+- プラグインが自身の `name()`・`output_type()`・`param_defs()` を宣言することで、Kotlin は実行時にこれらを問い合わせるだけでよい（DD-11の DI パターンを拡張）。
+- `ProcessorRegistry::list_plugins()` / `get_param_defs()` をJNI経由で公開し、Kotlin の `MainViewModel.loadPlugins()` が起動時に一度問い合わせて `UiState.plugins` に保存する。以降の UI 表示はすべてこのデータ駆動で動作する。
 
 **出力タイプ**:
 | 値 | 型 | 用途例 |
@@ -250,7 +250,7 @@ screenY = keypointY * scale + offsetY
 
 **新しいプラグインを追加する手順**:
 1. `app/src/main/cpp/plugins/` に `my_plugin.h` / `my_plugin.cpp` を作成し `IProcessor` を実装する。
-2. `ProcessorRegistry::ProcessorRegistry()` 内で `registerPlugin(std::make_unique<MyPlugin>())` を呼ぶ。
+2. `ProcessorRegistry::ProcessorRegistry()` 内で `register_plugin(std::make_unique<MyPlugin>())` を呼ぶ。
 3. `CMakeLists.txt` にソースファイルを追加する。
 4. Kotlin の変更は一切不要。
 
@@ -284,7 +284,7 @@ screenY = keypointY * scale + offsetY
 
 ## DD-18: JNI グローバル状態の寿命管理
 
-**判断**: `jni_bridge.cpp` の `gRegistry` と `gOutputClass` を `std::shared_mutex`（`gLifetimeMutex`）で保護する。`init` / `destroy` は排他ロック、それ以外の JNI 関数は共有ロックを関数の最後まで保持する。
+**判断**: `jni_bridge.cpp` の `g_registry` と `g_output_class` を `std::shared_mutex`（`g_lifetime_mutex`）で保護する。`init` / `destroy` は排他ロック、それ以外の JNI 関数は共有ロックを関数の最後まで保持する。
 
 **根拠**:
 - `destroy` はメインスレッド、`processFrame` は CameraX 分析スレッドで動く。`ExecutorService.shutdown()` は実行中のタスクの完了を待たないため、ロックがないと処理中の `ProcessorRegistry` が解放されてクラッシュする。
@@ -336,15 +336,15 @@ screenY = keypointY * scale + offsetY
 
 **判断**:
 - `OpticalFlowProcessor` が、前のフレームのコピーをメンバー変数に持つ。`process` は、前のフレームでコーナーを検出し、いまのフレームへ追跡して、矢印（POINT_VECTORS）を返す。
-- `IProcessor` に、何もしない既定の実装を持つ仮想関数 `reset_frame_history()` を足す。`ProcessorRegistry::selectPlugin` は、別のプラグインから切り替えたときに、切り替え先のプラグインの `reset_frame_history()` を呼ぶ。
+- `IProcessor` に、何もしない既定の実装を持つ仮想関数 `reset_frame_history()` を足す。`ProcessorRegistry::select_plugin` は、別のプラグインから切り替えたときに、切り替え先のプラグインの `reset_frame_history()` を呼ぶ。
 - コーナーは、毎フレーム、前のフレームで検出し直す。前のフレームで追跡した点を、次のフレームで使い回さない。
 - 使う OpenCV のモジュールに、`video` を足す（DD-09）。
 
 **根拠**:
-- `process` と `selectPlugin` は、どちらも `ProcessorRegistry` の `mutex_` を取ってから呼ばれる（DD-06）。そのため、`OpticalFlowProcessor` は、前のフレームのコピーを守るためのロックを、自分で持たなくてよい。
+- `process` と `select_plugin` は、どちらも `ProcessorRegistry` の `mutex_` を取ってから呼ばれる（DD-06）。そのため、`OpticalFlowProcessor` は、前のフレームのコピーを守るためのロックを、自分で持たなくてよい。
 - `reset_frame_history()` がないと、OpticalFlow から別のプラグインに切り替え、しばらくして OpticalFlow に戻ったとき、`OpticalFlowProcessor` は、切り替える前の古いフレームといまのフレームを比べる。そのため、戻った直後の1フレームに、実際の動きと関係のない矢印が出る。
 - コーナーを毎フレーム検出し直すと、点が画面の外に出て減ることも、追跡のずれが積み重なることもない。検出の時間は毎フレームかかるが、1フレームの間の動きを見る目的には、これで足りる。
-- `processFrame` が渡す `gray` は、回転しないときは JNI の配列を指すだけで、`processFrame` が終わると解放される。そのため、`OpticalFlowProcessor` は、`gray` の中身をコピーして持つ。
+- `ProcessorRegistry::process_frame` が渡す `gray` は、回転しないときは JNI の配列を指すだけで、JNI の `processFrame` が終わると解放される。そのため、`OpticalFlowProcessor` は、`gray` の中身をコピーして持つ。
 
 **却下した代替案**:
 - *`process` に前のフレームも渡すように、`IProcessor` を変える*: 前のフレームを使わない7つのプラグインも、引数を変える必要がある。
@@ -360,5 +360,5 @@ screenY = keypointY * scale + offsetY
 | `OutputType` の int 値（KEYPOINTS=0, OVERLAY_IMAGE=1, POINT_VECTORS=2） | C++ と Kotlin で同じ整数値として扱う |
 | `ProcessorJni` の外部からの直接呼び出し | ViewModel 経由のみ許可。例外は `CameraPreview` の `processFrame` と `MainActivity` の `init` / `destroy` |
 | `mutex_` の削除（ProcessorRegistry） | マルチスレッド競合が発生する |
-| `gLifetimeMutex` の削除（jni_bridge.cpp） | 終了時に解放済みメモリへアクセスする（DD-18） |
-| `IProcessor::process()` の戻り値に `outputType` を設定すること | `processFrame()` で上書きするが、プラグインが outputType を返さない場合は KEYPOINTS にデフォルトされる |
+| `g_lifetime_mutex` の削除（jni_bridge.cpp） | 終了時に解放済みメモリへアクセスする（DD-18） |
+| `IProcessor::process()` の戻り値に `output_type` を設定すること | `ProcessorRegistry::process_frame()` で上書きするが、プラグインが output_type を返さない場合は KEYPOINTS にデフォルトされる |

@@ -1,7 +1,7 @@
 #include "hough_lines_processor.h"
 #include <opencv2/imgproc.hpp>
 
-std::vector<ParamDef> HoughLinesProcessor::paramDefs() const {
+std::vector<ParamDef> HoughLinesProcessor::param_defs() const {
     return {
         {"rho",           "Rho (px)",        1.f,  5.f,   1.f,  false},
         {"threshold",     "Vote Threshold",  10.f, 200.f, 80.f, true},
@@ -10,16 +10,16 @@ std::vector<ParamDef> HoughLinesProcessor::paramDefs() const {
     };
 }
 
-void HoughLinesProcessor::setParameter(const std::string& key, float value) {
+void HoughLinesProcessor::set_parameter(const std::string& key, float value) {
     if      (key == "rho")           rho_           = value;
     else if (key == "threshold")     threshold_     = static_cast<int>(value);
-    else if (key == "minLineLength") minLineLength_ = static_cast<int>(value);
-    else if (key == "maxLineGap")    maxLineGap_    = static_cast<int>(value);
+    else if (key == "minLineLength") min_line_length_ = static_cast<int>(value);
+    else if (key == "maxLineGap")    max_line_gap_    = static_cast<int>(value);
 }
 
 IProcessor::Output HoughLinesProcessor::process(const cv::Mat& gray) {
     Output out;
-    out.outputType = OutputType::POINT_VECTORS;
+    out.output_type = OutputType::POINT_VECTORS;
 
     cv::Mat blurred, edges;
     cv::GaussianBlur(gray, blurred, cv::Size(5, 5), 0);
@@ -27,13 +27,13 @@ IProcessor::Output HoughLinesProcessor::process(const cv::Mat& gray) {
 
     std::vector<cv::Vec4i> lines;
     cv::HoughLinesP(edges, lines, rho_, CV_PI / 180.0,
-                    threshold_, minLineLength_, maxLineGap_);
+                    threshold_, min_line_length_, max_line_gap_);
 
-    out.arrowStarts.reserve(lines.size());
-    out.arrowEnds.reserve(lines.size());
+    out.arrow_starts.reserve(lines.size());
+    out.arrow_ends.reserve(lines.size());
     for (const auto& l : lines) {
-        out.arrowStarts.emplace_back(static_cast<float>(l[0]), static_cast<float>(l[1]));
-        out.arrowEnds.emplace_back(static_cast<float>(l[2]), static_cast<float>(l[3]));
+        out.arrow_starts.emplace_back(static_cast<float>(l[0]), static_cast<float>(l[1]));
+        out.arrow_ends.emplace_back(static_cast<float>(l[2]), static_cast<float>(l[3]));
     }
     return out;
 }

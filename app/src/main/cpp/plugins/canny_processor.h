@@ -5,13 +5,13 @@
 class CannyProcessor : public IProcessor {
 public:
     std::string           name()       const override { return "Canny"; }
-    OutputType            outputType() const override { return OutputType::OVERLAY_IMAGE; }
-    std::vector<ParamDef> paramDefs()  const override;
-    void                  setParameter(const std::string& key, float value) override;
+    OutputType            output_type() const override { return OutputType::OVERLAY_IMAGE; }
+    std::vector<ParamDef> param_defs()  const override;
+    void                  set_parameter(const std::string& key, float value) override;
     Output                process(const cv::Mat& gray) override;
 
 private:
     float threshold1_   = 50.0f;
     float threshold2_   = 150.0f;
-    int   apertureSize_ = 3;
+    int   aperture_size_ = 3;
 };

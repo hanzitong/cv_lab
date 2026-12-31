@@ -13,20 +13,20 @@
 
 ProcessorRegistry::ProcessorRegistry() {
     // 登録の順が、UI のタブの並び順になる。特徴量の検出のプラグインを先にまとめる
-    registerPlugin(std::make_unique<SIFTProcessor>());
-    registerPlugin(std::make_unique<ORBProcessor>());
-    registerPlugin(std::make_unique<AKAZEProcessor>());
-    registerPlugin(std::make_unique<OpticalFlowProcessor>());
-    registerPlugin(std::make_unique<CannyProcessor>());
-    registerPlugin(std::make_unique<HoughLinesProcessor>());
-    registerPlugin(std::make_unique<HoughCirclesProcessor>());
-    registerPlugin(std::make_unique<MorphologyProcessor>());
+    register_plugin(std::make_unique<SIFTProcessor>());
+    register_plugin(std::make_unique<ORBProcessor>());
+    register_plugin(std::make_unique<AKAZEProcessor>());
+    register_plugin(std::make_unique<OpticalFlowProcessor>());
+    register_plugin(std::make_unique<CannyProcessor>());
+    register_plugin(std::make_unique<HoughLinesProcessor>());
+    register_plugin(std::make_unique<HoughCirclesProcessor>());
+    register_plugin(std::make_unique<MorphologyProcessor>());
 
     // デフォルトは ORB
     current_ = find_plugin_by_name("ORB");
 }
 
-void ProcessorRegistry::registerPlugin(std::unique_ptr<IProcessor> p) {
+void ProcessorRegistry::register_plugin(std::unique_ptr<IProcessor> p) {
     plugins_.push_back(std::move(p));
 }
 
@@ -37,19 +37,19 @@ IProcessor* ProcessorRegistry::find_plugin_by_name(const std::string& plugin_nam
     return nullptr;
 }
 
-std::vector<std::string> ProcessorRegistry::listPlugins() const {
+std::vector<std::string> ProcessorRegistry::list_plugins() const {
     std::vector<std::string> names;
     names.reserve(plugins_.size());
     for (const auto& registered_plugin : plugins_) names.push_back(registered_plugin->name());
     return names;
 }
 
-std::vector<ParamDef> ProcessorRegistry::getParamDefs(const std::string& name) const {
+std::vector<ParamDef> ProcessorRegistry::get_param_defs(const std::string& name) const {
     const IProcessor* found_plugin = find_plugin_by_name(name);
-    return (found_plugin != nullptr) ? found_plugin->paramDefs() : std::vector<ParamDef>{};
+    return (found_plugin != nullptr) ? found_plugin->param_defs() : std::vector<ParamDef>{};
 }
 
-void ProcessorRegistry::selectPlugin(const std::string& name) {
+void ProcessorRegistry::select_plugin(const std::string& name) {
     std::lock_guard<std::mutex> lock(mutex_);
     IProcessor* found_plugin = find_plugin_by_name(name);
     if (found_plugin == nullptr || found_plugin == current_) return;
@@ -58,13 +58,13 @@ void ProcessorRegistry::selectPlugin(const std::string& name) {
     current_ = found_plugin;
 }
 
-void ProcessorRegistry::setParameter(const std::string& key, float value) {
+void ProcessorRegistry::set_parameter(const std::string& key, float value) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (current_) current_->setParameter(key, value);
+    if (current_) current_->set_parameter(key, value);
 }
 
-IProcessor::Output ProcessorRegistry::processFrame(
-        const uint8_t* yuv, int width, int height, int rotationDegrees) {
+IProcessor::Output ProcessorRegistry::process_frame(
+        const uint8_t* yuv, int width, int height, int rotation_degrees) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     auto t0 = std::chrono::steady_clock::now();
@@ -73,7 +73,7 @@ IProcessor::Output ProcessorRegistry::processFrame(
     cv::Mat src(height, width, CV_8UC1, const_cast<uint8_t*>(yuv));
     cv::Mat gray;
 
-    switch (rotationDegrees) {
+    switch (rotation_degrees) {
         case 90:  cv::rotate(src, gray, cv::ROTATE_90_CLOCKWISE);        break;
         case 180: cv::rotate(src, gray, cv::ROTATE_180);                  break;
         case 270: cv::rotate(src, gray, cv::ROTATE_90_COUNTERCLOCKWISE);  break;
@@ -83,11 +83,11 @@ IProcessor::Output ProcessorRegistry::processFrame(
     IProcessor::Output output;
     if (current_) {
         output = current_->process(gray);
-        output.outputType = current_->outputType();
+        output.output_type = current_->output_type();
     }
 
     auto t1 = std::chrono::steady_clock::now();
-    output.processingTimeMs = std::chrono::duration<float, std::milli>(t1 - t0).count();
+    output.processing_time_ms = std::chrono::duration<float, std::milli>(t1 - t0).count();
 
     return output;
 }
