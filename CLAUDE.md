@@ -60,7 +60,7 @@ Compose UI
                  │ JNI 境界
                  ▼
          jni_bridge.cpp → ProcessorRegistry → IProcessor（Plugin）
-                                               SIFT / ORB / AKAZE / OpticalFlow / Canny / HoughLines / HoughCircles / Morphology
+                                               GaussianBlur / Canny / SIFT / ORB / AKAZE / OpticalFlow / HoughLines / HoughCircles / Morphology
 ```
 
 ### 新しいプラグインの追加手順（Kotlin 変更不要）

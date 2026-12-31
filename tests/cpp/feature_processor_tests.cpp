@@ -48,6 +48,13 @@ TEST_F(ProcessorRegistryTest, ListPlugins_ContainsCanny) {
     EXPECT_NE(std::find(names.begin(), names.end(), "Canny"), names.end());
 }
 
+TEST_F(ProcessorRegistryTest, ListPlugins_StartsWithGaussianBlurThenCanny) {
+    auto names = reg.list_plugins();
+    ASSERT_GE(names.size(), 2u);
+    EXPECT_EQ("GaussianBlur", names[0]);
+    EXPECT_EQ("Canny", names[1]);
+}
+
 TEST_F(ProcessorRegistryTest, GetParamDefs_ORB_NonEmpty) {
     EXPECT_FALSE(reg.get_param_defs("ORB").empty());
 }

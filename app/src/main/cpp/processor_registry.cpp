@@ -3,6 +3,7 @@
 #include "plugins/orb_processor.h"
 #include "plugins/akaze_processor.h"
 #include "plugins/canny_processor.h"
+#include "plugins/gaussian_blur_processor.h"
 #include "plugins/morphology_processor.h"
 #include "plugins/hough_circles_processor.h"
 #include "plugins/hough_lines_processor.h"
@@ -12,12 +13,15 @@
 #include <chrono>
 
 ProcessorRegistry::ProcessorRegistry() {
-    // 登録の順が、UI のタブの並び順になる。特徴量の検出のプラグインを先にまとめる
+    // 登録の順が、UI のタブの並び順になる。
+    // 先頭には、ほかのプラグインが前段で使う基礎の処理（GaussianBlur → Canny）を置く。
+    // そのあとに、特徴量の検出のプラグインをまとめる
+    register_plugin(std::make_unique<GaussianBlurProcessor>());
+    register_plugin(std::make_unique<CannyProcessor>());
     register_plugin(std::make_unique<SIFTProcessor>());
     register_plugin(std::make_unique<ORBProcessor>());
     register_plugin(std::make_unique<AKAZEProcessor>());
     register_plugin(std::make_unique<OpticalFlowProcessor>());
-    register_plugin(std::make_unique<CannyProcessor>());
     register_plugin(std::make_unique<HoughLinesProcessor>());
     register_plugin(std::make_unique<HoughCirclesProcessor>());
     register_plugin(std::make_unique<MorphologyProcessor>());

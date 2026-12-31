@@ -245,7 +245,7 @@ screenY = keypointY * scale + offsetY
 | 値 | 型 | 用途例 |
 |----|-----|--------|
 | 0  | KEYPOINTS     | SIFT, ORB, AKAZE, HoughCircles |
-| 1  | OVERLAY_IMAGE | Canny, Morphology |
+| 1  | OVERLAY_IMAGE | GaussianBlur, Canny, Morphology |
 | 2  | POINT_VECTORS | HoughLines, OpticalFlow |
 
 **新しいプラグインを追加する手順**:
