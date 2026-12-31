@@ -137,6 +137,13 @@
 
 **必要なモジュール**: `core`, `imgproc`, `features2d` のみ。（`xfeatures2d` は不要 — SURFは採用しない）
 
+**SURF を採用しない理由**:
+- OpenCV 4.x では、SURF は本体ではなく、`opencv_contrib` リポジトリの `xfeatures2d` モジュールにある。公式の Android SDK には `opencv_contrib` のモジュールが入っていないので、公式の SDK だけでは SURF を使えない。
+- OpenCV は、SURF を特許のために「nonfree」のアルゴリズムに分けている。SURF は、`OPENCV_ENABLE_NONFREE` を有効にしてビルドした OpenCV でしか使えない。
+- SURF と目的の近い特徴量は、公式の SDK のまま使える。SIFT（SURF の元になった手法。特許が切れたあと、OpenCV 4.4.0 で本体の `features2d` に移った）と、AKAZE（SURF と同じく、速さを意識した手法）である。
+
+SURF を足すときは、OpenCV と `opencv_contrib` を、`OPENCV_ENABLE_NONFREE` を有効にして Android 向けに自分でビルドする必要がある。そのときは、この DD-09 と DD-20（公式の SDK を使う）を見直す。アプリを人に配るときは、SURF の特許の扱いも確かめる。
+
 **使う版**: 4.x 系列の最新版を使う（DD-20）。
 
 ---
