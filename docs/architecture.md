@@ -11,7 +11,7 @@ Kotlin
     ├── PluginSelector      TabRow（プラグイン一覧から動的生成）
     ├── CameraPreview       CameraX + PreviewView
     ├── ProcessingOverlay   outputType に応じて円 / 画像 / 線を描画
-    ├── StatsBar            件数・処理時間
+    ├── StatsBar            件数・処理時間・CPU の負荷（DD-22）
     └── ParameterPanel      Slider × n（paramDefs から動的生成）
           │ collectAsStateWithLifecycle
           ▼

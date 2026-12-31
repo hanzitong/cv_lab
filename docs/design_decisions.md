@@ -265,7 +265,7 @@ screenY = keypointY * scale + offsetY
 - `sealed class` や `when` でサブタイプ分岐する場合、JNI 側でサブタイプのクラスを `FindClass` する必要が生じる。フラット構造なら `gOutputClass` 一つのキャッシュで済む。
 - `keypointX/Y/Size`・`overlayPixels`・`arrowStartX/Y/EndX/Y` はすべて `FloatArray` または `ByteArray` であり、未使用フィールドは空配列（長さ0）として渡す。これにより null チェックが不要。
 
-**コンストラクタシグネチャ（JNI 文字列）**: `"(I[F[F[FI[BII[F[F[F[FF)V"`
+**コンストラクタシグネチャ（JNI 文字列）**: `"(I[F[F[FI[BII[F[F[F[FFF)V"`（最後の `F` は、DD-22 で足した `processingCpuTimeMs`）
 
 **注意**: このシグネチャと `ProcessOutput` のコンストラクタ引数の順序・型は絶対に変更してはならない。変更する場合は C++ の `kOutputCtorSig` と Kotlin の `ProcessOutput` を必ず同時に更新すること。
 
@@ -349,6 +349,28 @@ screenY = keypointY * scale + offsetY
 **却下した代替案**:
 - *`process` に前のフレームも渡すように、`IProcessor` を変える*: 前のフレームを使わない7つのプラグインも、引数を変える必要がある。
 - *Farneback 法（`cv::calcOpticalFlowFarneback`）で、すべての画素の動きを求める*: 640×480 の毎フレームでは計算が重く、結果も矢印より画像で表すのに向く。まず、矢印で表せる Lucas-Kanade 法を入れる。
+
+---
+
+## DD-22: CPU の負荷は、1フレームの CPU の時間と、1つのコアを 100% とするプロセスの使用率で表す
+
+**前提**: cv_lab は、1つのプロセスとして動く。プロセスの中では、CameraX の解析のスレッドのほかに、OpenCV が並列の処理に使うスレッド（Android の SDK では TBB のワーカー）も動き、Android は、これらのスレッドを Pixel 7a の8つのコアで同時に動かせる。画面の統計の表示に、アルゴリズムの負荷を出したい（issue #25）。Pixel 7a で測ると、1フレームの処理の間にプロセスが使った CPU の時間は、処理時間（経った時間）の 1〜5 倍になった。
+
+**判断**: 画面の統計の表示の2行目に、次の2つを出す。
+- 1フレームの CPU の時間（`processingCpuTimeMs`）: `ProcessorRegistry::process_frame` の前と後で `clock_gettime(CLOCK_PROCESS_CPUTIME_ID)` を読んだ差。`ProcessOutput` の最後の引数として、Kotlin に渡す。
+- プロセスの CPU の使用率: Kotlin の `ProcessCpuLoadMeter` が、`android.os.Process.getElapsedCpuTime()` の増え方を、経った時間（`SystemClock.elapsedRealtime()`）で割って、1秒ごとに求める。1つのコアを 100% とする（`top` と同じ基準。8つのコアを使い切ると 800%）。
+
+**根拠**:
+- 処理時間（経った時間）だけでは、アルゴリズムの負荷が分からない。OpenCV が4つのコアで並列に処理すると、処理時間は短くなるが、使う CPU の時間は短くならない。
+- 解析のスレッドだけの CPU の時間（`CLOCK_THREAD_CPUTIME_ID`）は、ほかのスレッドで動く分を数えないので、負荷を小さく見積もる。Pixel 7a で測ると、SIFT では、プロセス全体の約5分の1だった。
+- 1フレームの CPU の時間は、カメラのフレームの速さに左右されない。そのため、アルゴリズムどうしを比べるのに向く。プロセスの使用率は、フレームの速さと、カメラや描画の負荷にも左右されるので、参考として出す。
+- 1つのコアを 100% とすると、何コア分を使っているかが、そのまま読める。8つのコア全体を 100% とすると、1つのコアを使い切った状態が 12.5% になり、読み取りにくい。
+
+**限界**: 1フレームの CPU の時間には、処理の間に同じプロセスの中で動いた、ほかのスレッド（Compose の描画など）の CPU の時間も入る。また、Pixel 7a のコアは、種類（最大の周波数が 1.80〜2.85 GHz）と、そのときの周波数が違うので、同じ処理でも、どのコアで動いたかで CPU の時間が変わる。
+
+**却下した代替案**:
+- *解析のスレッドの CPU の時間を分けて出す*: 上の根拠のとおり、OpenCV がほかのスレッドで動かす分を数えないので、アルゴリズムの負荷を表さない。
+- *`/proc/self/stat` を読んでプロセスの使用率を求める*: `android.os.Process.getElapsedCpuTime()` で同じ値が取れ、文字列を解析しなくてよい。
 
 ---
 

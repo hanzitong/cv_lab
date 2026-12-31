@@ -87,6 +87,22 @@ TEST_F(ProcessorRegistryTest, DefaultPlugin_ProcessingTimeIsPositive) {
     EXPECT_GT(out.processing_time_ms, 0.f);
 }
 
+TEST_F(ProcessorRegistryTest, AllPlugins_ProcessingCpuTimeIsNotNegative) {
+    const auto checkerboard_img = TestImage::checkerboard(W, H);
+    for (const auto& plugin_name : reg.list_plugins()) {
+        reg.select_plugin(plugin_name);
+        const auto frame_output = run_frame(reg, checkerboard_img);
+        EXPECT_GE(frame_output.processing_cpu_time_ms, 0.f) << plugin_name;
+    }
+}
+
+TEST_F(ProcessorRegistryTest, SIFT_ProcessingCpuTimeIsPositive) {
+    // SIFT は、どの PC でも、CPU の時間が 0 にならないくらい重い
+    reg.select_plugin("SIFT");
+    const auto frame_output = run_frame(reg, TestImage::checkerboard(640, 480));
+    EXPECT_GT(frame_output.processing_cpu_time_ms, 0.f);
+}
+
 TEST_F(ProcessorRegistryTest, DefaultPlugin_OutputTypeIsKEYPOINTS) {
     auto out = run_frame(reg, TestImage::checkerboard(W, H));
     EXPECT_EQ(OutputType::KEYPOINTS, out.output_type);

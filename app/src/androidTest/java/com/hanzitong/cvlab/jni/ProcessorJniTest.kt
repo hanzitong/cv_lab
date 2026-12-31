@@ -138,6 +138,14 @@ class ProcessorJniTest {
     }
 
     @Test
+    fun SIFT_processFrame_processingCpuTimeIsPositive() {
+        // JNI が kOutputCtorSig の最後の引数（processing_cpu_time_ms）を、ProcessOutput に渡しているかを確かめる
+        ProcessorJni.selectPlugin("SIFT")
+        val out = ProcessorJni.processFrame(makeCheckerboard(), W, H, 0)
+        assertTrue("processingCpuTimeMs must be > 0", out.processingCpuTimeMs > 0f)
+    }
+
+    @Test
     fun ORB_processFrame_arrayLengthsMatchCount() {
         ProcessorJni.selectPlugin("ORB")
         val out = ProcessorJni.processFrame(makeCheckerboard(), W, H, 0)

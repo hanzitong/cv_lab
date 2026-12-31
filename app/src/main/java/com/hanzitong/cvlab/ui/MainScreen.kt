@@ -46,6 +46,10 @@ fun MainScreen(viewModel: MainViewModel) {
                     vectorCount   = state.arrowStartX.size,
                     timeMs        = state.processingTimeMs
                 ),
+                cpuText  = cpuStatsText(
+                    processingCpuTimeMs   = state.processingCpuTimeMs,
+                    processCpuLoadPercent = state.processCpuLoadPercent
+                ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -71,20 +75,36 @@ internal fun statsText(outputType: Int, keypointCount: Int, vectorCount: Int, ti
     }
 }
 
+/**
+ * CPU の負荷の表示。1フレームの CPU の時間と、プロセスの CPU の使用率（1つのコアを 100% とする）を出す。
+ * 使用率は、最初の1秒が経つまで分からないので、そのあいだは "--" を出す。
+ */
+internal fun cpuStatsText(processingCpuTimeMs: Float, processCpuLoadPercent: Float?): String {
+    val cpuLoadText = processCpuLoadPercent?.let { "${it.toInt()}%" } ?: "--"
+    return "CPU ${processingCpuTimeMs.toInt()} ms/frame  |  process $cpuLoadText (1 core = 100%)"
+}
+
 @Composable
 private fun StatsBar(
     text: String,
+    cpuText: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
         color    = Color.Black.copy(alpha = 0.55f),
         modifier = modifier
     ) {
-        Text(
-            text     = text,
-            color    = Color.White,
-            style    = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Text(
+                text  = text,
+                color = Color.White,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text  = cpuText,
+                color = Color.White.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
     }
 }
