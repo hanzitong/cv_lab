@@ -8,11 +8,17 @@ project(cv_lab_tests CXX)
 #   cmake --build .
 #   ctest --output-on-failure
 
+# DOWNLOAD_EXTRACT_TIMESTAMP は CMake 3.24 で足されたオプションなので、ここでは書かない。
+# CMake 3.22 は、この語を URL の続きとして読み、「URL is a path」のエラーで止まる。
+# CMake 3.24 以上では、同じことを policy CMP0135 で決める（NEW: 展開した時刻をファイルに付ける）。
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
 include(FetchContent)
 FetchContent_Declare(
     googletest
     URL https://github.com/google/googletest/archive/v1.14.0.zip
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
