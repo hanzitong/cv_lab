@@ -23,6 +23,22 @@ NDK は、`app/build.gradle.kts` の `ndkVersion` に書いた版を入れる。
 ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager --install "ndk;30.0.16248370" "cmake;3.22.1"
 ```
 
+### Gradle を動かす JDK
+
+Gradle は、JDK 17 の上で動かす。cv_lab は Gradle 8.7 と Android Gradle Plugin 8.5.2 でビルドするが、Gradle 8.7 は JDK 25 の上では動かず、`Unsupported class file major version 69` などのエラーで止まる。
+
+- Android Studio を使うとき: Settings → Build, Execution, Deployment → Build Tools → Gradle の **Gradle JDK** で、JDK 17 を選ぶ。いまの Android Studio に付いてくる JDK は 25 なので、既定のままでは Gradle の同期が失敗する。
+- ターミナルから `./gradlew` を実行するとき: `./gradlew` は、`JAVA_HOME` が指す JDK を使う。`JAVA_HOME` がなければ、`PATH` の上の `java` を使う。そのため、どちらかが JDK 17 を指すようにしてから実行する。
+
+```bash
+# Ubuntu で JDK 17 を入れて、この端末でだけ JAVA_HOME に指定する例
+sudo apt install openjdk-17-jdk
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+./gradlew :app:assembleDebug
+```
+
+`export` を `~/.bashrc` に書くと、ほかのプロジェクトの Java のツールも JDK 17 を使うようになる。cv_lab だけで JDK 17 を使いたいときは、上の例のように、`./gradlew` を実行する端末でだけ `export` する。
+
 ---
 
 ## 2. OpenCV Android SDK のダウンロード
