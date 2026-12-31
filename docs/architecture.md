@@ -26,9 +26,10 @@ C++（libcv_lab.so）
     ProcessorRegistry       プラグイン選択・排他制御・回転・時間計測
           ▼
     IProcessor
+    ├── GaussianBlurProcessor / CannyProcessor
     ├── SIFTProcessor / ORBProcessor / AKAZEProcessor
     ├── OpticalFlowProcessor
-    ├── CannyProcessor / MorphologyProcessor
+    ├── MorphologyProcessor
     └── HoughLinesProcessor / HoughCirclesProcessor
           ▼
     OpenCV（core / imgproc / features2d / video）
@@ -44,7 +45,7 @@ C++（libcv_lab.so）
 | 値 | OutputType | 描画 | プラグイン |
 |----|------------|------|-----------|
 | 0 | KEYPOINTS | 緑の円（`size` は直径） | SIFT, ORB, AKAZE, HoughCircles |
-| 1 | OVERLAY_IMAGE | グレースケール画像 | Canny, Morphology |
+| 1 | OVERLAY_IMAGE | グレースケール画像 | GaussianBlur, Canny, Morphology |
 | 2 | POINT_VECTORS | 黄色の線 | HoughLines, OpticalFlow |
 
 プラグインの追加手順は `design_decisions.md` の DD-15 を参照。

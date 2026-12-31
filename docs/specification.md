@@ -37,6 +37,26 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 
 スライダーの範囲は、Pixel 7a の解析のフレーム（640×480 を目標にし、端末を縦に持つと 480×640 に回転する）で、結果の変化が見て分かる値に絞っている（issue #11）。
 
+### GaussianBlur
+
+`cv::GaussianBlur` で、フレームをぼかした画像を表示する。HoughLines と HoughCircles が前段で使うぼかしを、単独で試すためのプラグインである。
+
+| パラメーター | 範囲 | デフォルト |
+|-------------|------|---------|
+| kernelWidth | 1 – 31 の奇数（スライダーは 2 刻み） | 9 |
+| kernelHeight | 1 – 31 の奇数（スライダーは 2 刻み） | 9 |
+| sigmaX | 0 – 10（0 はカーネルの大きさから決める） | 0 |
+| sigmaY | 0 – 10（0 は sigmaX と同じ値を使う） | 0 |
+
+### Canny
+
+| パラメーター | 範囲 | デフォルト |
+|-------------|------|---------|
+| threshold1 | 0 – 300 | 50 |
+| threshold2 | 0 – 300 | 150 |
+| apertureSize | 3, 5, 7（スライダーは 2 刻み） | 3 |
+| L2gradient | 0=L1, 1=L2 | 0 |
+
 ### SIFT
 
 | パラメーター | 範囲 | デフォルト |
@@ -72,15 +92,6 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | nOctaveLayers | 1 – 6 | 4 |
 | diffusivity | 0=PM_G1, 1=PM_G2, 2=WEICKERT, 3=CHARBONNIER | 1 |
 | maxPoints | 0 – 2000（0 は上限なし） | 0 |
-
-### Canny
-
-| パラメーター | 範囲 | デフォルト |
-|-------------|------|---------|
-| threshold1 | 0 – 300 | 50 |
-| threshold2 | 0 – 300 | 150 |
-| apertureSize | 3, 5, 7（スライダーは 2 刻み） | 3 |
-| L2gradient | 0=L1, 1=L2 | 0 |
 
 ### HoughLines
 

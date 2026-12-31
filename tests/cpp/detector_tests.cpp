@@ -4,6 +4,7 @@
 #include "plugins/orb_processor.h"
 #include "plugins/akaze_processor.h"
 #include "plugins/canny_processor.h"
+#include "plugins/gaussian_blur_processor.h"
 #include "plugins/morphology_processor.h"
 #include "plugins/hough_lines_processor.h"
 #include "plugins/hough_circles_processor.h"
@@ -743,4 +744,65 @@ TEST(AllOpenCvParametersTest, Morphology_WideKernel_DiffersFromTallKernel) {
     const cv::Mat wide_result = wide_kernel_proc.process(striped_image).overlay_image;
     const cv::Mat tall_result = tall_kernel_proc.process(striped_image).overlay_image;
     EXPECT_GT(cv::norm(wide_result, tall_result, cv::NORM_L1), 0.0);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GaussianBlurProcessor（issue #26）
+// ─────────────────────────────────────────────────────────────────────────────
+
+class GaussianBlurProcessorTest : public ::testing::Test {
+protected:
+    GaussianBlurProcessor proc;
+    static constexpr int W = 320, H = 240;
+
+    static double pixel_stddev(const cv::Mat& gray_image) {
+        cv::Scalar pixel_mean, pixel_stddev_value;
+        cv::meanStdDev(gray_image, pixel_mean, pixel_stddev_value);
+        return pixel_stddev_value[0];
+    }
+};
+
+TEST_F(GaussianBlurProcessorTest, Name_IsGaussianBlur) {
+    EXPECT_EQ("GaussianBlur", proc.name());
+}
+
+TEST_F(GaussianBlurProcessorTest, OutputType_IsOVERLAY_IMAGE) {
+    EXPECT_EQ(OutputType::OVERLAY_IMAGE, proc.output_type());
+}
+
+TEST_F(GaussianBlurProcessorTest, Process_OverlayHasFrameSize) {
+    auto out = proc.process(TestImage::noise(W, H));
+    EXPECT_EQ(W, out.overlay_image.cols);
+    EXPECT_EQ(H, out.overlay_image.rows);
+    EXPECT_EQ(CV_8UC1, out.overlay_image.type());
+}
+
+TEST_F(GaussianBlurProcessorTest, Process_NoiseImage_ReducesPixelSpread) {
+    const cv::Mat noise_image = TestImage::noise(W, H);
+    auto out = proc.process(noise_image);
+    EXPECT_LT(pixel_stddev(out.overlay_image), pixel_stddev(noise_image));
+}
+
+TEST_F(GaussianBlurProcessorTest, LargerKernel_BlursMore) {
+    const cv::Mat noise_image = TestImage::noise(W, H);
+    GaussianBlurProcessor small_kernel_proc, large_kernel_proc;
+    for (const char* key : {"kernelWidth", "kernelHeight"}) {
+        small_kernel_proc.set_parameter(key, 3.f);
+        large_kernel_proc.set_parameter(key, 31.f);
+    }
+    EXPECT_LT(pixel_stddev(large_kernel_proc.process(noise_image).overlay_image),
+              pixel_stddev(small_kernel_proc.process(noise_image).overlay_image));
+}
+
+TEST_F(GaussianBlurProcessorTest, KernelOfOne_WithZeroSigma_KeepsImage) {
+    proc.set_parameter("kernelWidth", 1.f);
+    proc.set_parameter("kernelHeight", 1.f);
+    const cv::Mat noise_image = TestImage::noise(W, H);
+    EXPECT_EQ(0.0, cv::norm(noise_image, proc.process(noise_image).overlay_image, cv::NORM_INF));
+}
+
+TEST_F(GaussianBlurProcessorTest, EvenKernelSize_IsRoundedToOdd) {
+    proc.set_parameter("kernelWidth", 4.f);
+    proc.set_parameter("kernelHeight", 6.f);
+    EXPECT_NO_THROW(proc.process(TestImage::noise(W, H)));
 }
