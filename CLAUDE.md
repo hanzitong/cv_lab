@@ -67,6 +67,7 @@ Compose UI
 
 1. `app/src/main/cpp/plugins/my_plugin.h/.cpp` を作成し `IProcessor` を実装する
 2. `processor_registry.cpp` の `ProcessorRegistry()` コンストラクタで `registerPlugin(std::make_unique<MyPlugin>())` を呼ぶ
+   - `registerPlugin` を呼ぶ順が、UI のタブの並び順になる。同じ種類のプラグイン（特徴量の検出など）は隣に並べる
 3. `app/src/main/cpp/CMakeLists.txt` と `tests/CMakeLists.txt` にソースファイルを追加する
 4. 以上。Kotlin 側は何も変更しなくてよい。
 

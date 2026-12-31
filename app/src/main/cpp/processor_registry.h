@@ -1,7 +1,6 @@
 #pragma once
 
 #include "i_processor.h"
-#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -21,10 +20,12 @@ public:
         const uint8_t* yuv, int width, int height, int rotationDegrees);
 
 private:
-    // map はアルファベット順で安定した一覧順序を保証する
-    std::map<std::string, std::unique_ptr<IProcessor>> plugins_;
+    // 登録した順に並べる。listPlugins() がこの順に名前を返し、UI がこの順にタブを並べる
+    std::vector<std::unique_ptr<IProcessor>> plugins_;
     IProcessor* current_ = nullptr;
     mutable std::mutex mutex_;
 
     void registerPlugin(std::unique_ptr<IProcessor> p);
+    // 見つからなければ nullptr を返す
+    IProcessor* find_plugin_by_name(const std::string& plugin_name) const;
 };

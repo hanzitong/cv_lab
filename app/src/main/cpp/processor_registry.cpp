@@ -11,39 +11,46 @@
 #include <chrono>
 
 ProcessorRegistry::ProcessorRegistry() {
-    registerPlugin(std::make_unique<AKAZEProcessor>());  // map はアルファベット順
-    registerPlugin(std::make_unique<CannyProcessor>());
-    registerPlugin(std::make_unique<HoughCirclesProcessor>());
-    registerPlugin(std::make_unique<HoughLinesProcessor>());
-    registerPlugin(std::make_unique<MorphologyProcessor>());
-    registerPlugin(std::make_unique<ORBProcessor>());
+    // 登録の順が、UI のタブの並び順になる。特徴量の検出のプラグインを先にまとめる
     registerPlugin(std::make_unique<SIFTProcessor>());
+    registerPlugin(std::make_unique<ORBProcessor>());
+    registerPlugin(std::make_unique<AKAZEProcessor>());
+    registerPlugin(std::make_unique<CannyProcessor>());
+    registerPlugin(std::make_unique<HoughLinesProcessor>());
+    registerPlugin(std::make_unique<HoughCirclesProcessor>());
+    registerPlugin(std::make_unique<MorphologyProcessor>());
 
     // デフォルトは ORB
-    current_ = plugins_["ORB"].get();
+    current_ = find_plugin_by_name("ORB");
 }
 
 void ProcessorRegistry::registerPlugin(std::unique_ptr<IProcessor> p) {
-    auto name = p->name();
-    plugins_[name] = std::move(p);
+    plugins_.push_back(std::move(p));
+}
+
+IProcessor* ProcessorRegistry::find_plugin_by_name(const std::string& plugin_name) const {
+    for (const auto& registered_plugin : plugins_) {
+        if (registered_plugin->name() == plugin_name) return registered_plugin.get();
+    }
+    return nullptr;
 }
 
 std::vector<std::string> ProcessorRegistry::listPlugins() const {
     std::vector<std::string> names;
     names.reserve(plugins_.size());
-    for (const auto& [name, _] : plugins_) names.push_back(name);
+    for (const auto& registered_plugin : plugins_) names.push_back(registered_plugin->name());
     return names;
 }
 
 std::vector<ParamDef> ProcessorRegistry::getParamDefs(const std::string& name) const {
-    auto it = plugins_.find(name);
-    return (it != plugins_.end()) ? it->second->paramDefs() : std::vector<ParamDef>{};
+    const IProcessor* found_plugin = find_plugin_by_name(name);
+    return (found_plugin != nullptr) ? found_plugin->paramDefs() : std::vector<ParamDef>{};
 }
 
 void ProcessorRegistry::selectPlugin(const std::string& name) {
     std::lock_guard<std::mutex> lock(mutex_);
-    auto it = plugins_.find(name);
-    if (it != plugins_.end()) current_ = it->second.get();
+    IProcessor* found_plugin = find_plugin_by_name(name);
+    if (found_plugin != nullptr) current_ = found_plugin;
 }
 
 void ProcessorRegistry::setParameter(const std::string& key, float value) {
