@@ -7,6 +7,8 @@
 #include "plugins/morphology_processor.h"
 #include "plugins/hough_lines_processor.h"
 #include "plugins/hough_circles_processor.h"
+#include "plugins/optical_flow_processor.h"
+#include <algorithm>
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 共通ヘルパー
@@ -556,4 +558,124 @@ TEST_F(HoughCirclesProcessorTest, Process_ArrowVectorsAndOverlayAreEmpty) {
 TEST_F(HoughCirclesProcessorTest, SetParameter_UnknownKey_DoesNotCrash) {
     EXPECT_NO_THROW(proc.setParameter("unknown", 0.f));
     EXPECT_NO_THROW(proc.process(TestImage::circled(W, H)));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// OpticalFlowProcessor
+// ─────────────────────────────────────────────────────────────────────────────
+
+class OpticalFlowProcessorTest : public ::testing::Test {
+protected:
+    OpticalFlowProcessor proc;
+    static constexpr int W = 320, H = 240;
+
+    // 画像を (shift_x_px, shift_y_px) だけ平行移動する。空いた端は、端の画素で埋める
+    static cv::Mat shift_image(const cv::Mat& source_image, float shift_x_px, float shift_y_px) {
+        const cv::Mat translation_matrix =
+            (cv::Mat_<double>(2, 3) << 1, 0, shift_x_px, 0, 1, shift_y_px);
+        cv::Mat shifted_image;
+        cv::warpAffine(source_image, shifted_image, translation_matrix, source_image.size(),
+                       cv::INTER_LINEAR, cv::BORDER_REPLICATE);
+        return shifted_image;
+    }
+
+    // 矢印の長さを、Arrow Scale で割って、1フレームの間の動きに戻し、その中央値を返す
+    static cv::Point2f median_motion_px(const IProcessor::Output& flow_output, float arrow_scale) {
+        std::vector<float> motions_x_px, motions_y_px;
+        for (size_t i = 0; i < flow_output.arrowStarts.size(); ++i) {
+            const cv::Point2f arrow_vector = flow_output.arrowEnds[i] - flow_output.arrowStarts[i];
+            motions_x_px.push_back(arrow_vector.x / arrow_scale);
+            motions_y_px.push_back(arrow_vector.y / arrow_scale);
+        }
+        const size_t median_index = motions_x_px.size() / 2;
+        std::nth_element(motions_x_px.begin(), motions_x_px.begin() + median_index, motions_x_px.end());
+        std::nth_element(motions_y_px.begin(), motions_y_px.begin() + median_index, motions_y_px.end());
+        return {motions_x_px[median_index], motions_y_px[median_index]};
+    }
+};
+
+TEST_F(OpticalFlowProcessorTest, Name_IsOpticalFlow) {
+    EXPECT_EQ("OpticalFlow", proc.name());
+}
+
+TEST_F(OpticalFlowProcessorTest, OutputType_IsPOINT_VECTORS) {
+    EXPECT_EQ(OutputType::POINT_VECTORS, proc.outputType());
+}
+
+TEST_F(OpticalFlowProcessorTest, ParamDefs_AllRangesValid) {
+    for (const auto& d : proc.paramDefs()) {
+        EXPECT_LT(d.min, d.max) << d.key;
+        EXPECT_TRUE(d.defaultValue >= d.min && d.defaultValue <= d.max) << d.key;
+    }
+}
+
+TEST_F(OpticalFlowProcessorTest, Process_FirstFrame_ReturnsNoVectors) {
+    auto out = proc.process(TestImage::checkerboard(W, H));
+    EXPECT_EQ(OutputType::POINT_VECTORS, out.outputType);
+    EXPECT_TRUE(out.arrowStarts.empty());
+}
+
+TEST_F(OpticalFlowProcessorTest, Process_ShiftedCheckerboard_VectorsFollowShift) {
+    const cv::Mat first_frame = TestImage::checkerboard(W, H);
+    proc.setParameter("arrowScale", 5.f);
+    proc.process(first_frame);
+    auto out = proc.process(shift_image(first_frame, 3.f, 2.f));
+
+    ASSERT_GT(out.arrowStarts.size(), 10u);
+    ASSERT_EQ(out.arrowStarts.size(), out.arrowEnds.size());
+    const cv::Point2f motion_px = median_motion_px(out, 5.f);
+    EXPECT_NEAR(3.f, motion_px.x, 0.5f);
+    EXPECT_NEAR(2.f, motion_px.y, 0.5f);
+}
+
+TEST_F(OpticalFlowProcessorTest, Process_SameFrameTwice_VectorsAreNearZero) {
+    const cv::Mat frame = TestImage::checkerboard(W, H);
+    proc.process(frame);
+    auto out = proc.process(frame);
+
+    ASSERT_GT(out.arrowStarts.size(), 0u);
+    const cv::Point2f motion_px = median_motion_px(out, 5.f);
+    EXPECT_NEAR(0.f, motion_px.x, 0.1f);
+    EXPECT_NEAR(0.f, motion_px.y, 0.1f);
+}
+
+TEST_F(OpticalFlowProcessorTest, Process_FrameSizeChanged_ReturnsNoVectors) {
+    proc.process(TestImage::checkerboard(W, H));
+    auto out = proc.process(TestImage::checkerboard(H, W));  // 端末を回転した直後
+    EXPECT_TRUE(out.arrowStarts.empty());
+}
+
+TEST_F(OpticalFlowProcessorTest, ResetFrameHistory_NextFrameReturnsNoVectors) {
+    const cv::Mat frame = TestImage::checkerboard(W, H);
+    proc.process(frame);
+    proc.reset_frame_history();
+    EXPECT_TRUE(proc.process(frame).arrowStarts.empty());
+}
+
+TEST_F(OpticalFlowProcessorTest, Process_UniformImage_ReturnsNoVectors) {
+    const cv::Mat frame = TestImage::uniform(W, H);
+    proc.process(frame);
+    EXPECT_TRUE(proc.process(frame).arrowStarts.empty());
+}
+
+TEST_F(OpticalFlowProcessorTest, Process_EveryParameterAtMinAndMax_DoesNotThrow) {
+    const cv::Mat first_frame  = TestImage::checkerboard(640, 480);
+    const cv::Mat second_frame = shift_image(first_frame, 2.f, 1.f);
+    for (const auto& d : proc.paramDefs()) {
+        for (float extreme_value : {d.min, d.max}) {
+            OpticalFlowProcessor fresh_proc;
+            fresh_proc.setParameter(d.key, extreme_value);
+            EXPECT_NO_THROW({
+                fresh_proc.process(first_frame);
+                fresh_proc.process(second_frame);
+            }) << d.key << "=" << extreme_value;
+        }
+    }
+}
+
+TEST_F(OpticalFlowProcessorTest, SetParameter_MaxCorners_LimitsVectors) {
+    const cv::Mat first_frame = TestImage::checkerboard(W, H);
+    proc.setParameter("maxCorners", 20.f);
+    proc.process(first_frame);
+    EXPECT_LE(proc.process(shift_image(first_frame, 1.f, 1.f)).arrowStarts.size(), 20u);
 }

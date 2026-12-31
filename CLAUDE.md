@@ -60,7 +60,7 @@ Compose UI
                  │ JNI 境界
                  ▼
          jni_bridge.cpp → ProcessorRegistry → IProcessor（Plugin）
-                                               SIFT / ORB / AKAZE / Canny / HoughLines / HoughCircles / Morphology
+                                               SIFT / ORB / AKAZE / OpticalFlow / Canny / HoughLines / HoughCircles / Morphology
 ```
 
 ### 新しいプラグインの追加手順（Kotlin 変更不要）
@@ -123,6 +123,6 @@ C++ に渡すのは Y 平面のみ（グレースケール相当）。Y 平面 =
 
 ## OpenCV モジュール
 
-使用するのは `core`, `imgproc`, `features2d` のみ。`xfeatures2d`（SURF）は採用しない（DD-09）。
+使用するのは `core`, `imgproc`, `features2d`, `video` のみ。`video` は OpticalFlow の `cv::calcOpticalFlowPyrLK` のために使う（DD-21）。`xfeatures2d`（SURF）は採用しない（DD-09）。
 
 OpenCV Android SDK は 4.x 系列の最新版を使い、5.x 系列は使わない（DD-20）。5.x 系列の公式の SDK には AKAZE がなく、`features2d` も `features` に名前が変わっているため、ビルドできない。

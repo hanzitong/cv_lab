@@ -2,7 +2,7 @@
 
 バージョン: 1.1  
 作成日: 2026-05-16  
-更新日: 2026-12-30  
+更新日: 2026-12-31  
 対象端末: Google Pixel 7a
 
 ---
@@ -90,6 +90,21 @@ F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors`
 | param2 | 10 – 100 | 30 |
 | minRadius | 0 – 200 | 10 |
 | maxRadius | 1 – 500 | 200 |
+
+### OpticalFlow
+
+Lucas-Kanade 法のオプティカルフロー（DD-21）。前のフレームで Shi-Tomasi のコーナー（`cv::goodFeaturesToTrack`）を検出し、各コーナーがいまのフレームでどこへ動いたかを `cv::calcOpticalFlowPyrLK` で求める。追跡できたコーナーごとに、前のフレームの位置から、動いた向きに矢印を描く。矢印の長さは、1フレームの間の動きに Arrow Scale を掛けたものである。
+
+最初のフレーム、端末を回転した直後のフレーム、別のプラグインから切り替えた直後のフレームでは、比べる前のフレームがないので、矢印を出さない。
+
+| パラメーター | 範囲 | デフォルト |
+|-------------|------|---------|
+| maxCorners | 20 – 500 | 150 |
+| qualityLevel | 0.001 – 0.1 | 0.01 |
+| minDistance | 1 – 50 | 10 |
+| winSize | 5 – 41 | 21 |
+| maxLevel | 0 – 5 | 3 |
+| arrowScale | 1 – 20 | 5 |
 
 ### Morphology
 

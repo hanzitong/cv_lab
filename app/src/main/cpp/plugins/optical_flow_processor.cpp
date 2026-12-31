@@ -1,0 +1,70 @@
+#include "optical_flow_processor.h"
+#include <opencv2/imgproc.hpp>
+#include <opencv2/video/tracking.hpp>
+
+std::vector<ParamDef> OpticalFlowProcessor::paramDefs() const {
+    return {
+        {"maxCorners",   "Max Points",        20.f,    500.f, 150.f,  true},
+        {"qualityLevel", "Corner Quality",    0.001f,  0.1f,  0.01f,  false},
+        {"minDistance",  "Min Distance (px)", 1.f,     50.f,  10.f,   true},
+        {"winSize",      "Window Size (px)",  5.f,     41.f,  21.f,   true},
+        {"maxLevel",     "Pyramid Levels",    0.f,     5.f,   3.f,    true},
+        {"arrowScale",   "Arrow Scale",       1.f,     20.f,  5.f,    true},
+    };
+}
+
+void OpticalFlowProcessor::setParameter(const std::string& key, float value) {
+    if      (key == "maxCorners")   max_tracked_corners_     = static_cast<int>(value);
+    else if (key == "qualityLevel") corner_quality_level_    = value;
+    else if (key == "minDistance")  min_corner_distance_px_  = static_cast<int>(value);
+    else if (key == "winSize")      tracking_window_size_px_ = static_cast<int>(value);
+    else if (key == "maxLevel")     max_pyramid_level_       = static_cast<int>(value);
+    else if (key == "arrowScale")   arrow_length_scale_      = static_cast<int>(value);
+}
+
+void OpticalFlowProcessor::reset_frame_history() {
+    previous_gray_frame_.release();
+}
+
+IProcessor::Output OpticalFlowProcessor::process(const cv::Mat& gray) {
+    Output out;
+    out.outputType = OutputType::POINT_VECTORS;
+
+    // 最初のフレームと、端末の回転でフレームの大きさが変わった直後は、比べる相手がない
+    const bool has_comparable_previous_frame =
+        !previous_gray_frame_.empty() && previous_gray_frame_.size() == gray.size();
+
+    if (has_comparable_previous_frame) {
+        // 前のフレームでコーナーを毎回検出し直す。追跡し続けた点を使い回すより、
+        // 点が画面の外に出たり、ずれが積み重なったりする心配がない
+        std::vector<cv::Point2f> corners_in_previous_frame;
+        cv::goodFeaturesToTrack(previous_gray_frame_, corners_in_previous_frame,
+                                max_tracked_corners_, corner_quality_level_,
+                                min_corner_distance_px_);
+
+        if (!corners_in_previous_frame.empty()) {
+            std::vector<cv::Point2f> tracked_corners_in_current_frame;
+            std::vector<uchar>       corner_was_tracked;
+            std::vector<float>       tracking_errors;
+            cv::calcOpticalFlowPyrLK(
+                previous_gray_frame_, gray,
+                corners_in_previous_frame, tracked_corners_in_current_frame,
+                corner_was_tracked, tracking_errors,
+                cv::Size(tracking_window_size_px_, tracking_window_size_px_),
+                max_pyramid_level_);
+
+            out.arrowStarts.reserve(corners_in_previous_frame.size());
+            out.arrowEnds.reserve(corners_in_previous_frame.size());
+            for (size_t i = 0; i < corners_in_previous_frame.size(); ++i) {
+                if (!corner_was_tracked[i]) continue;
+                const cv::Point2f& start_point = corners_in_previous_frame[i];
+                const cv::Point2f  motion_px   = tracked_corners_in_current_frame[i] - start_point;
+                out.arrowStarts.push_back(start_point);
+                out.arrowEnds.push_back(start_point + motion_px * static_cast<float>(arrow_length_scale_));
+            }
+        }
+    }
+
+    gray.copyTo(previous_gray_frame_);
+    return out;
+}

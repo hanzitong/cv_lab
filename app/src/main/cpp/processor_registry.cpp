@@ -6,6 +6,7 @@
 #include "plugins/morphology_processor.h"
 #include "plugins/hough_circles_processor.h"
 #include "plugins/hough_lines_processor.h"
+#include "plugins/optical_flow_processor.h"
 
 #include <opencv2/imgproc.hpp>
 #include <chrono>
@@ -15,6 +16,7 @@ ProcessorRegistry::ProcessorRegistry() {
     registerPlugin(std::make_unique<SIFTProcessor>());
     registerPlugin(std::make_unique<ORBProcessor>());
     registerPlugin(std::make_unique<AKAZEProcessor>());
+    registerPlugin(std::make_unique<OpticalFlowProcessor>());
     registerPlugin(std::make_unique<CannyProcessor>());
     registerPlugin(std::make_unique<HoughLinesProcessor>());
     registerPlugin(std::make_unique<HoughCirclesProcessor>());
@@ -50,7 +52,10 @@ std::vector<ParamDef> ProcessorRegistry::getParamDefs(const std::string& name) c
 void ProcessorRegistry::selectPlugin(const std::string& name) {
     std::lock_guard<std::mutex> lock(mutex_);
     IProcessor* found_plugin = find_plugin_by_name(name);
-    if (found_plugin != nullptr) current_ = found_plugin;
+    if (found_plugin == nullptr || found_plugin == current_) return;
+    // 前にこのプラグインを選んでいたときのフレームと、いまのフレームを比べないようにする
+    found_plugin->reset_frame_history();
+    current_ = found_plugin;
 }
 
 void ProcessorRegistry::setParameter(const std::string& key, float value) {

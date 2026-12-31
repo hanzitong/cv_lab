@@ -27,10 +27,11 @@ C++（libcv_lab.so）
           ▼
     IProcessor
     ├── SIFTProcessor / ORBProcessor / AKAZEProcessor
+    ├── OpticalFlowProcessor
     ├── CannyProcessor / MorphologyProcessor
     └── HoughLinesProcessor / HoughCirclesProcessor
           ▼
-    OpenCV（core / imgproc / features2d）
+    OpenCV（core / imgproc / features2d / video）
 ```
 
 `CameraPreview` のフレーム処理だけは、ViewModel を経由せず `ProcessorJni.processFrame` を直接呼ぶ。
@@ -44,7 +45,7 @@ C++（libcv_lab.so）
 |----|------------|------|-----------|
 | 0 | KEYPOINTS | 緑の円（`size` は直径） | SIFT, ORB, AKAZE, HoughCircles |
 | 1 | OVERLAY_IMAGE | グレースケール画像 | Canny, Morphology |
-| 2 | POINT_VECTORS | 黄色の線 | HoughLines |
+| 2 | POINT_VECTORS | 黄色の線 | HoughLines, OpticalFlow |
 
 プラグインの追加手順は `design_decisions.md` の DD-15 を参照。
 

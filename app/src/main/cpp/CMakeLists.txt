@@ -8,7 +8,7 @@ if(NOT DEFINED OPENCV_SDK_PATH OR OPENCV_SDK_PATH STREQUAL "")
 endif()
 
 set(OpenCV_DIR "${OPENCV_SDK_PATH}/sdk/native/jni")
-find_package(OpenCV REQUIRED core imgproc features2d)
+find_package(OpenCV REQUIRED core imgproc features2d video)
 
 add_library(
     cv_lab
@@ -22,6 +22,7 @@ add_library(
     plugins/hough_circles_processor.cpp
     plugins/hough_lines_processor.cpp
     plugins/morphology_processor.cpp
+    plugins/optical_flow_processor.cpp
 )
 
 target_include_directories(cv_lab PRIVATE

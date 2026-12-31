@@ -36,4 +36,8 @@ public:
     virtual std::vector<ParamDef> paramDefs()  const = 0;
     virtual void                  setParameter(const std::string& key, float value) = 0;
     virtual Output                process(const cv::Mat& gray) = 0;
+    // 前のフレームを覚えておくプラグイン（OpticalFlow）が、覚えたフレームを捨てる。
+    // ProcessorRegistry::selectPlugin が、別のプラグインからこのプラグインに切り替えたときに呼ぶ。
+    // 前のフレームを使わないプラグインは、上書きしなくてよい
+    virtual void                  reset_frame_history() {}
 };
