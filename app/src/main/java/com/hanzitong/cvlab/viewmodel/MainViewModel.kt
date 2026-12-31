@@ -9,10 +9,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-// api はユニットテストでモックに差し替えられる（DD-11参照）
+// api と processCpuClock は、ユニットテストでモックや偽物に差し替えられる（DD-11参照）
 class MainViewModel(
-    internal val api: IProcessorApi = ProcessorJni
+    internal val api: IProcessorApi = ProcessorJni,
+    processCpuClock: ProcessCpuClock = AndroidProcessCpuClock
 ) : ViewModel() {
+
+    private val processCpuLoadMeter = ProcessCpuLoadMeter(processCpuClock)
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -63,6 +66,8 @@ class MainViewModel(
 
     // CameraX 分析スレッドから呼ばれる — StateFlow.update はスレッドセーフ
     fun onFrameResult(output: ProcessOutput, frameWidth: Int, frameHeight: Int) {
+        // 1秒に1回だけ値が返る。返らないフレームでは、前の値を表示し続ける
+        val sampledCpuLoadPercent = processCpuLoadMeter.sampleCpuLoadPercent()
         _uiState.update {
             it.copy(
                 outputType       = output.outputType,
@@ -78,6 +83,8 @@ class MainViewModel(
                 arrowEndX        = output.arrowEndX,
                 arrowEndY        = output.arrowEndY,
                 processingTimeMs = output.processingTimeMs,
+                processingCpuTimeMs   = output.processingCpuTimeMs,
+                processCpuLoadPercent = sampledCpuLoadPercent ?: it.processCpuLoadPercent,
                 frameWidth       = frameWidth,
                 frameHeight      = frameHeight
             )

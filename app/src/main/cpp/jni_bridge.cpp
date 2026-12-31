@@ -23,11 +23,11 @@ static std::shared_mutex g_lifetime_mutex;
 static jclass    g_output_class = nullptr;
 static jmethodID g_output_ctor  = nullptr;
 
-// "(I[F[F[FI[BII[F[F[F[FF)V"
+// "(I[F[F[FI[BII[F[F[F[FFF)V"
 // = output_type, kp_x, kp_y, kp_sz, kp_count, ov_pixels, ov_w, ov_h,
-//   as_x, as_y, ae_x, ae_y, processing_time_ms
+//   as_x, as_y, ae_x, ae_y, processing_time_ms, processing_cpu_time_ms
 static constexpr char kOutputCtorSig[] =
-    "(I[F[F[FI[BII[F[F[F[FF)V";
+    "(I[F[F[FI[BII[F[F[F[FFF)V";
 
 static void cache_output_class(JNIEnv* env) {
     jclass local = env->FindClass(
@@ -268,7 +268,7 @@ Java_com_hanzitong_cvlab_jni_ProcessorJni_processFrame(
         out_type, kp_x, kp_y, kp_sz, kp_count,
         ov_px, ov_w, ov_h,
         as_x, as_y, ae_x, ae_y,
-        r.processing_time_ms);
+        r.processing_time_ms, r.processing_cpu_time_ms);
 
     env->DeleteLocalRef(kp_x);
     env->DeleteLocalRef(kp_y);

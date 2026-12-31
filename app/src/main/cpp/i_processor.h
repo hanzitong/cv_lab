@@ -31,6 +31,9 @@ public:
         std::vector<cv::Point2f>  arrow_starts;     // POINT_VECTORS 用
         std::vector<cv::Point2f>  arrow_ends;
         float                     processing_time_ms = 0.0f;
+        // 1フレームの処理の間に、このプロセスのすべてのスレッドが使った CPU の時間 [ms]。
+        // OpenCV が処理の一部をほかのスレッドで並列に動かすと、processing_time_ms より大きくなる
+        float                     processing_cpu_time_ms = 0.0f;
     };
 
     virtual ~IProcessor() = default;

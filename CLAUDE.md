@@ -83,7 +83,7 @@ C++ の関数名と変数名（メンバー変数、引数、ローカル変数�
 
 ### ProcessOutput のコンストラクタ引数順序
 `ProcessOutput`（Kotlin）のコンストラクタ引数と C++ の `kOutputCtorSig` JNI シグネチャは **絶対に同期すること**。
-現在のシグネチャ: `"(I[F[F[FI[BII[F[F[F[FF)V"`
+現在のシグネチャ: `"(I[F[F[FI[BII[F[F[F[FFF)V"`
 
 ### OutputType の int 値
 C++ の `OutputType` enum と Kotlin の `ProcessOutput.outputType` は同じ int 値を使う。
@@ -119,7 +119,7 @@ C++ に渡すのは Y 平面のみ（グレースケール相当）。Y 平面 =
 
 | ファイル | 内容 |
 |---------|------|
-| `docs/design_decisions.md` | **最重要** — DD-01〜DD-20 全設計判断と根拠 |
+| `docs/design_decisions.md` | **最重要** — DD-01〜DD-22 全設計判断と根拠 |
 | `docs/specification.md` | 機能仕様・パラメーター一覧 |
 | `docs/architecture.md` | アーキテクチャ図・データフロー・スレッドモデル |
 | `docs/setup.md` | OpenCV SDK ダウンロード・環境構築手順 |

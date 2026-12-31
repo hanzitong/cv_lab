@@ -21,9 +21,14 @@ OpenCV の画像処理を Android スマートフォンのカメラ映像に対�
 | F-2 | 処理結果のオーバーレイ | 出力タイプに応じて円・グレースケール画像・線をカメラ映像上に描画 |
 | F-3 | 処理の切替 | 登録済みプラグインからタブで 1 つ選択 |
 | F-4 | パラメーター調整 | 各プラグインのパラメーターをスライダーでリアルタイム変更 |
-| F-5 | 統計情報表示 | 処理時間（ms）と件数を画面下部に表示 |
+| F-5 | 統計情報表示 | 処理時間（ms）と件数、CPU の負荷を画面下部に表示 |
 
 F-5 の件数は、KEYPOINTS では `Keypoints`、POINT_VECTORS では `Vectors` として表示する。OVERLAY_IMAGE では処理時間のみ表示する。
+
+F-5 の2行目には、CPU の負荷を小さい文字で表示する（DD-22）。
+
+- `CPU <n> ms/frame`: 1フレームの処理の間に、cv_lab のプロセスのすべてのスレッドが使った CPU の時間。OpenCV が複数のコアで並列に処理すると、1行目の処理時間より大きくなる。
+- `process <n>%`: cv_lab のプロセスの CPU の使用率。1つのコアを 100% とし、1秒ごとに更新する。最初の1秒が経つまでは `--` を表示する。
 
 ---
 
@@ -200,13 +205,14 @@ processFrame(yuvBytes: ByteArray, width: Int, height: Int, rotationDegrees: Int)
 
 ```
 ┌──────────────────────────────────────┐
-│  [AKAZE] [Canny] … [ORB] [SIFT]      │  ← TabRow（名前順）
+│  [GaussianBlur] [Canny] [SIFT] …  →  │  ← ScrollableTabRow（登録順）
 ├──────────────────────────────────────┤
 │                                      │
 │   カメラプレビュー                   │
 │   ＋ 処理結果のオーバーレイ(Canvas)  │
 │                                      │
 │   Keypoints: 342  |  18 ms           │  ← StatsBar（半透明）
+│   CPU 45 ms/frame | process 160% (…) │
 ├──────────────────────────────────────┤
 │  Max Features     ──●──────  500     │
 │  Scale Factor     ─●───────  1.2000  │  ← ParameterPanel

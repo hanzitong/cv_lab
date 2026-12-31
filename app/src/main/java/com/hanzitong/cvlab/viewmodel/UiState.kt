@@ -42,6 +42,10 @@ data class UiState(
     val arrowEndY: FloatArray = FloatArray(0),
 
     val processingTimeMs: Float = 0f,
+    // 1フレームの処理の間に、プロセスのすべてのスレッドが使った CPU の時間
+    val processingCpuTimeMs: Float = 0f,
+    // プロセスの CPU の使用率（1つのコアを 100% とする）。最初の1秒が経つまでは null
+    val processCpuLoadPercent: Float? = null,
     val frameWidth: Int = 480,
     val frameHeight: Int = 640
 )

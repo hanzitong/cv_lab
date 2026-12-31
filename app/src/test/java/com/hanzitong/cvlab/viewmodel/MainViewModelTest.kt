@@ -14,6 +14,7 @@ import org.junit.Test
 class MainViewModelTest {
 
     private lateinit var mockApi: IProcessorApi
+    private lateinit var fakeProcessCpuClock: FakeProcessCpuClock
     private lateinit var viewModel: MainViewModel
 
     // プラグイン定義のヘルパー
@@ -60,7 +61,8 @@ class MainViewModelTest {
         every { mockApi.getPluginDefs("AKAZE") } returns arrayOf(
             "threshold|Threshold|0.0001|0.01|0.001|0"
         )
-        viewModel = MainViewModel(api = mockApi)
+        fakeProcessCpuClock = FakeProcessCpuClock()
+        viewModel = MainViewModel(api = mockApi, processCpuClock = fakeProcessCpuClock)
     }
 
     // ─── 初期状態 ──────────────────────────────────────────────────────────────
@@ -370,6 +372,52 @@ class MainViewModelTest {
     fun `onFrameResult updates processing time`() {
         viewModel.onFrameResult(makeOutput(timeMs = 22.3f), 640, 480)
         assertEquals(22.3f, viewModel.uiState.value.processingTimeMs, 0.01f)
+    }
+
+    @Test
+    fun `onFrameResult updates processing cpu time`() {
+        val output = ProcessOutput(
+            outputType          = 0,
+            keypointX           = FloatArray(0),
+            keypointY           = FloatArray(0),
+            keypointSize        = FloatArray(0),
+            keypointCount       = 0,
+            overlayPixels       = ByteArray(0),
+            overlayWidth        = 0,
+            overlayHeight       = 0,
+            arrowStartX         = FloatArray(0),
+            arrowStartY         = FloatArray(0),
+            arrowEndX           = FloatArray(0),
+            arrowEndY           = FloatArray(0),
+            processingTimeMs    = 40f,
+            processingCpuTimeMs = 150f
+        )
+        viewModel.onFrameResult(output, 640, 480)
+        assertEquals(150f, viewModel.uiState.value.processingCpuTimeMs, 0.01f)
+    }
+
+    @Test
+    fun `process cpu load is null until one second has passed`() {
+        viewModel.onFrameResult(makeOutput(), 640, 480)
+        fakeProcessCpuClock.elapsedRealtimeMs = 500L
+        fakeProcessCpuClock.processCpuTimeMs = 400L
+        viewModel.onFrameResult(makeOutput(), 640, 480)
+        assertNull(viewModel.uiState.value.processCpuLoadPercent)
+    }
+
+    @Test
+    fun `process cpu load stays until the next window ends`() {
+        viewModel.onFrameResult(makeOutput(), 640, 480)
+        fakeProcessCpuClock.elapsedRealtimeMs = 1000L
+        fakeProcessCpuClock.processCpuTimeMs = 3000L
+        viewModel.onFrameResult(makeOutput(), 640, 480)
+        assertEquals(300f, viewModel.uiState.value.processCpuLoadPercent!!, 0.01f)
+
+        // 次の区間が終わる前のフレームでは、前の区間の値を出し続ける
+        fakeProcessCpuClock.elapsedRealtimeMs = 1500L
+        fakeProcessCpuClock.processCpuTimeMs = 3100L
+        viewModel.onFrameResult(makeOutput(), 640, 480)
+        assertEquals(300f, viewModel.uiState.value.processCpuLoadPercent!!, 0.01f)
     }
 
     @Test

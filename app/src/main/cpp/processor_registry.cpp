@@ -11,6 +11,21 @@
 
 #include <opencv2/imgproc.hpp>
 #include <chrono>
+#include <ctime>
+
+namespace {
+
+// このプロセスのすべてのスレッドが、プロセスの起動からこれまでに使った CPU の時間 [ms]。
+// CLOCK_PROCESS_CPUTIME_ID を使うのは、OpenCV が処理の一部をほかのスレッド（TBB のワーカー）で
+// 動かすからである。呼んだスレッドだけの時間（CLOCK_THREAD_CPUTIME_ID）では、負荷を小さく見積もる
+double read_process_cpu_time_ms() {
+    timespec process_cpu_time{};
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &process_cpu_time);
+    return static_cast<double>(process_cpu_time.tv_sec) * 1000.0
+         + static_cast<double>(process_cpu_time.tv_nsec) / 1.0e6;
+}
+
+}  // namespace
 
 ProcessorRegistry::ProcessorRegistry() {
     // 登録の順が、UI のタブの並び順になる。
@@ -72,6 +87,7 @@ IProcessor::Output ProcessorRegistry::process_frame(
     std::lock_guard<std::mutex> lock(mutex_);
 
     auto t0 = std::chrono::steady_clock::now();
+    const double process_cpu_time_at_start_ms = read_process_cpu_time_ms();
 
     // Y平面をラップ（コピーなし）。回転が必要な場合は別バッファに書き出す（DD-14参照）
     cv::Mat src(height, width, CV_8UC1, const_cast<uint8_t*>(yuv));
@@ -92,6 +108,9 @@ IProcessor::Output ProcessorRegistry::process_frame(
 
     auto t1 = std::chrono::steady_clock::now();
     output.processing_time_ms = std::chrono::duration<float, std::milli>(t1 - t0).count();
+    // この間に、ほかの処理（Compose の描画など）が同じプロセスの中で使った CPU の時間も入る
+    output.processing_cpu_time_ms =
+        static_cast<float>(read_process_cpu_time_ms() - process_cpu_time_at_start_ms);
 
     return output;
 }
